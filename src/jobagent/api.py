@@ -16,20 +16,34 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated, Literal, Protocol
+from typing import TYPE_CHECKING, Annotated, Any, Literal, Protocol
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 
-from .api_models import Health, JobSummary, MarketStats, Page, SearchHit, SkillCount, StateChange, WeekCount
+from .api_models import (
+    ChatReply,
+    ChatRequest,
+    Health,
+    JobSummary,
+    MarketStats,
+    Page,
+    SearchHit,
+    SkillCount,
+    StateChange,
+    WeekCount,
+)
 from .apply import draft_application, render_cv_html, select_for_job
 from .embeddings import Embedder, make_embedder
 from .extract import Llm
 from .llm import make_llm
-from .loaders import load_master
+from .loaders import load_config, load_master
 from .models import Application, Job, JobState, Mode
 from .repository import InMemoryRepository, JsonFileRepository, Repository
+
+if TYPE_CHECKING:  # only for type hints: the API imports LangChain only when the agent is enabled
+    from .agent import JobAgent
 
 DEV_FRONTEND = "http://localhost:5173"  # the Vite dev server of the stage 5 dashboard
 
@@ -47,9 +61,11 @@ class ApiDeps:
     llm: Llm | None = None  # None: cover notes use the template (no LLM)
     embedder: Embedder | None = None  # None (or no vectors): /search answers 409
     vectors: VectorIndex | None = None
+    agent: JobAgent | None = None  # None: /chat answers 409
 
 
 def deps_from_env(env: Mapping[str, str], *, data_file: Path, master: Path) -> ApiDeps:
+    """Storage, LLM and search from the environment. The agent is added separately (see serve and chat)."""
     from .cli import open_repository  # one place decides JSON vs Postgres
 
     repo = open_repository(env, data_file)
@@ -64,6 +80,14 @@ def deps_from_env(env: Mapping[str, str], *, data_file: Path, master: Path) -> A
         embedder=embedder,
         vectors=repo if is_db else None,  # type: ignore[arg-type]  # PostgresRepository implements nearest()
     )
+
+
+def tools_for(deps: ApiDeps, my_stack: list[str]) -> list[Any]:
+    """The agent's tools over the same storage, LLM and search the API uses."""
+    from .agent_tools import ToolContext, build_tools
+
+    ctx = ToolContext(deps.repo, deps.master_path, my_stack, deps.llm, deps.embedder, deps.vectors)
+    return list(build_tools(ctx))
 
 
 def get_deps(request: Request) -> ApiDeps:
@@ -212,6 +236,30 @@ def create_app(deps: ApiDeps) -> FastAPI:
                 hits.append(SearchHit(similarity=round(1 - distance, 4), job=JobSummary.from_job(job)))
         return hits[:limit]
 
+    @app.post("/chat")
+    def chat(d: Deps, request: ChatRequest) -> ChatReply:
+        """Ask the agent about the stored jobs. Send the whole conversation, the user's message last.
+
+        The agent can search, read stats, score a job and save a draft application. It never sends anything.
+        """
+        if d.agent is None:
+            raise HTTPException(409, "the agent needs OPENAI_API_KEY")
+        from langchain_core.messages import AIMessage, HumanMessage
+
+        *earlier, last = request.messages
+        if last.role != "user":
+            raise HTTPException(422, "the last message must have role 'user'")
+        history = [HumanMessage(m.content) if m.role == "user" else AIMessage(m.content) for m in earlier]
+        answer, _ = d.agent.ask(last.content, history)
+        return ChatReply(
+            answer=answer.text,
+            tool_calls=answer.tool_calls,
+            input_tokens=answer.input_tokens,
+            output_tokens=answer.output_tokens,
+            cost_usd=round(answer.cost_usd, 6),
+            stopped_by_limit=answer.stopped_by_limit,
+        )
+
     @app.get("/stats/skills")
     def skills(d: Deps, limit: Annotated[int, Query(ge=1, le=50)] = 15) -> list[SkillCount]:
         from .analytics import jobs_frame, top_skills  # pandas is slow to import; only stats need it
@@ -239,9 +287,13 @@ def create_app(deps: ApiDeps) -> FastAPI:
     return app
 
 
-def serve(env: Mapping[str, str], *, port: int, data_file: Path, master: Path) -> None:
+def serve(env: Mapping[str, str], *, port: int, data_file: Path, master: Path, config: Path) -> None:
     import uvicorn
 
     deps = deps_from_env(env, data_file=data_file, master=master)
+    if env.get("OPENAI_API_KEY"):  # without a key the API still works; only /chat answers 409
+        from .agent import JobAgent, make_chat_model
+
+        deps.agent = JobAgent(make_chat_model(env), tools_for(deps, load_config(config).profile.stack))
     # 127.0.0.1 only: there is no login, so the API must not be reachable from the network.
     uvicorn.run(create_app(deps), host="127.0.0.1", port=port)

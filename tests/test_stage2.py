@@ -65,9 +65,12 @@ def test_embed_only_new_or_changed_jobs_and_skip_the_ones_without_extraction():
     assert (again.embedded, again.unchanged) == (0, 2)
     assert embedder.calls == [2]  # the second run made no API call at all
 
-    edited = [make_job(id="a", body="Agora com Python e FastAPI."), make_job(id="b")]
+    edited = [make_job(id="a", title="Desenvolvedor Python Júnior"), make_job(id="b")]
     third = embed_jobs(edited, store, embedder, now=NOW)
     assert (third.embedded, third.unchanged) == (1, 1)
+
+    body_only = [make_job(id="a", title="Desenvolvedor Python Júnior", body="Novo texto."), make_job(id="b")]
+    assert embed_jobs(body_only, store, embedder, now=NOW).embedded == 0  # the body is not embedded: no cost
 
 
 def test_embed_sends_batches_of_100():
@@ -76,10 +79,11 @@ def test_embed_sends_batches_of_100():
     assert embedder.calls == [100, 100, 50]
 
 
-def test_embedding_text_has_title_company_stack_and_body():
+def test_embedding_text_has_the_structured_facts_but_no_body():
     text = embedding_text(make_job())
-    for part in ("Desenvolvedor Backend Júnior", "Acme", "node.js, express", "PostgreSQL e Docker"):
+    for part in ("Desenvolvedor Backend Júnior", "Acme", "node.js, express", "junior hybrid Diadema"):
         assert part in text
+    assert "PostgreSQL e Docker" not in text  # body text (and its boilerplate) is left out on purpose
 
 
 def test_fake_vectors_are_unit_length_and_similar_texts_are_closer():

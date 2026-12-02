@@ -7,9 +7,9 @@ Details reuse the domain `Job` model, so the API returns the same shape the CLI 
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Generic, Literal, TypeVar
+from typing import Any, Generic, Literal, TypeVar
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from .models import Job, JobState, Mode
 
@@ -95,3 +95,24 @@ class MarketStats(BaseModel):
     mode_share: dict[str, float]
     commute_bands: dict[str, int]
     per_week: list[WeekCount]
+
+
+class ChatMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=4000)
+
+
+class ChatRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # The whole conversation, oldest first. Capped so one request cannot carry an unbounded (costly) context.
+    messages: list[ChatMessage] = Field(min_length=1, max_length=20)
+
+
+class ChatReply(BaseModel):
+    answer: str
+    tool_calls: list[dict[str, Any]]  # what the agent did, so the dashboard can show it
+    input_tokens: int
+    output_tokens: int
+    cost_usd: float  # estimate (gpt-4o-mini prices)
+    stopped_by_limit: bool

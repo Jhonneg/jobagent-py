@@ -12,6 +12,8 @@ python -m jobagent embed                                 embed new/changed jobs 
 python -m jobagent search "backend node remoto"          semantic search over embedded jobs
 python -m jobagent analyze                               market summary (pandas)
 python -m jobagent serve [--port 8000]                   HTTP API on 127.0.0.1, docs at /docs
+python -m jobagent chat                                  talk to the agent about your jobs (OpenAI)
+python -m jobagent retrieval-check                       how well search finds the right jobs (recall@3)
 """
 
 from __future__ import annotations
@@ -24,6 +26,7 @@ import sys
 from collections.abc import Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from .apply import draft_application, render_cv_html
 from .dates import parse_dt, utcnow
@@ -127,6 +130,13 @@ def _parser() -> argparse.ArgumentParser:
 
     sub.add_parser("analyze", parents=[common], help="summary of the market in your stored postings")
 
+    sub.add_parser("chat", parents=[common], help="ask the agent about your jobs (OpenAI; sends nothing)")
+
+    check = sub.add_parser(
+        "retrieval-check", parents=[common], help="recall@3 of semantic search, per text variant"
+    )
+    check.add_argument("--questions", default="tests/retrieval/questions.json")
+
     serve = sub.add_parser("serve", parents=[common], help="start the HTTP API on 127.0.0.1 (docs at /docs)")
     serve.add_argument("--port", type=int, default=8000)
     return parser
@@ -174,11 +184,43 @@ def _collect(args: argparse.Namespace, env: Mapping[str, str], http: HttpClient,
     return postings
 
 
+def _chat(args: argparse.Namespace, env: Mapping[str, str], chat_model: Any, log: Any) -> int:
+    """A terminal conversation with the agent. History lives only in this session."""
+    from .agent import JobAgent, make_chat_model
+    from .api import deps_from_env, tools_for
+
+    data_file = Path(args.data or env.get("DATA_FILE") or "data/jobs.json")
+    deps = deps_from_env(env, data_file=data_file, master=Path(args.master))
+    model = chat_model or make_chat_model(env)
+    agent = JobAgent(model, tools_for(deps, load_config(args.config).profile.stack))
+
+    print("Ask about your jobs (empty line or Ctrl+D to quit). The agent can never send or apply.")
+    history: list[Any] = []
+    total = 0.0
+    while True:
+        try:
+            question = input("\nyou> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            break
+        if question.lower() in ("", "exit", "quit"):
+            break
+        answer, history = agent.ask(question, history)
+        total += answer.cost_usd
+        print(f"\nagent> {answer.text}")
+        tools = ", ".join(c["name"] for c in answer.tool_calls) or "none"
+        log(
+            f"  [tools: {tools} | {answer.input_tokens}+{answer.output_tokens} tokens, ~US${answer.cost_usd:.4f}]"
+        )
+    log(f"Session cost: ~US${total:.4f}")
+    return 0
+
+
 def main(
     argv: Sequence[str] | None = None,
     *,
     env: dict[str, str] | None = None,
     http: HttpClient | None = None,
+    chat_model: Any = None,  # tests pass a scripted fake; real use builds gpt-4o-mini from the env
 ) -> int:
     args = _parser().parse_args(argv)
     env = dict(os.environ) if env is None else env
@@ -192,7 +234,7 @@ def main(
     if args.command == "serve":
         from .api import serve  # FastAPI and uvicorn load only for this command
 
-        serve(env, port=args.port, data_file=data_file, master=Path(args.master))
+        serve(env, port=args.port, data_file=data_file, master=Path(args.master), config=Path(args.config))
         return 0
 
     if args.command == "probe":
@@ -308,6 +350,23 @@ def main(
                     f"{1 - distance:.2f}  [{hit.verdict.status} {hit.verdict.score:>3}] {hit.title[:80]}\n      {hit.url}"
                 )
         return 0
+
+    if args.command == "retrieval-check":
+        from .retrieval import K, load_questions, run_check
+
+        questions = load_questions(Path(args.questions))
+        results = run_check(questions, repo.all(), make_embedder(env, http))
+        print(f"recall@{K} over {len(questions)} questions\n")
+        print("| embedded text | recall@3 | questions with no hit |\n|---|---|---|")
+        for r in results:
+            print(f"| {r.name} | {r.recall:.2f} | {len(r.misses)} |")
+        for r in results:
+            if r.misses:
+                print(f"\nNo hit in the top {K} with '{r.name}': " + "; ".join(r.misses))
+        return 0
+
+    if args.command == "chat":
+        return _chat(args, env, chat_model, log)
 
     if args.command == "analyze":
         from .analytics import jobs_frame, summary  # pandas is slow to import; only this command needs it

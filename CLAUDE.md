@@ -27,7 +27,7 @@ magic, and say why when you choose a pattern.
 5. Don't send his contact details to the LLM (`build_cover_prompt` is tested for this).
 6. `master.json` holds his real contact details and is git-ignored. Tests use `master.example.json` (same facts, fake contact details); keep the two in step when the facts change.
 
-## Current state: stage 3 done (2026-12-02)
+## Current state: stage 4 done (2026-12-02)
 Stage 1: ported from a working JavaScript v0 with identical behaviour; Pydantic v2, stdlib `urllib` behind an injectable
 `HttpClient`, argparse CLI. Stage 2: PostgreSQL 17 + pgvector in Docker Compose (127.0.0.1:5433), SQLAlchemy 2.0 tables in
 `db.py`, one Alembic migration, `PostgresRepository` (chosen when `DATABASE_URL` is set, otherwise the JSON file),
@@ -36,12 +36,17 @@ Stage 1: ported from a working JavaScript v0 with identical behaviour; Pydantic 
 His real data (183 jobs, 46 extracted, 13 matches) was imported and embedded (US$0.0007).
 Stage 3: FastAPI in `api.py` (`create_app(ApiDeps)`; deps injected so tests use fakes) with `/health`, `/jobs` (filters,
 paging), `/jobs/{id}`, `PATCH /jobs/{id}/state`, `POST /jobs/{id}/prepare`, `/jobs/{id}/cv`, `/search`, `/stats/*`;
-`jobagent serve` binds 127.0.0.1:8000. Verified against his real Postgres data. See the README for commands and layout.
+`jobagent serve` binds 127.0.0.1:8000. Verified against his real Postgres data.
+Stage 4: LangChain 1.x agent (`agent.py`, `create_agent` + `ToolCallLimitMiddleware`/`ModelCallLimitMiddleware`, gpt-4o-mini)
+with five tools in `agent_tools.py` (`search_postings`, `recent_matches`, `market_stats` allow-list incl. `missing_skills`,
+`score_match`, `draft_application`); `jobagent chat` and `POST /chat`. Retrieval check (`retrieval.py`,
+`jobagent retrieval-check`, 26 questions): recall@3 0.97 for the short embedded text vs 0.91 with body, so
+`embedding_text` now has no body. Budget US$5/month (he said). See the README for commands and layout.
 
 Checks, all green at hand-off. Run them before and after every change:
 ```
-pytest            # 72 pass offline, 8 Postgres tests skipped
-TEST_DATABASE_URL=postgresql+psycopg://jobagent:jobagent@localhost:5433/jobagent_test pytest   # all 80 (db container up)
+pytest            # 85 pass offline, 8 Postgres tests skipped
+TEST_DATABASE_URL=postgresql+psycopg://jobagent:jobagent@localhost:5433/jobagent_test pytest   # all 93 (db container up)
 ruff check . && ruff format --check .
 mypy src          # strict
 ```
@@ -54,8 +59,7 @@ mypy src          # strict
 - **Hosting:** local Docker Compose only. He does not want to risk AWS costs; maybe later. A public demo, if any, uses sample data and the mock LLM, never his real profile or keys.
 - **Cost guards:** `maxLlmCallsPerRun`, cache extraction results, cheap model for extraction, a monthly spend limit on the provider account.
 
-## Remaining stages (summary; the detailed plan lives in `docs/stages.md`; stages 1 to 3 are DONE)
-4. **LangChain agent** with tools: `search_postings`, `market_stats` (fixed safe queries, no free-form SQL), `score_match`, `draft_application`. Keep the claim check on every draft. Add a small retrieval check (20-30 hand-written questions, recall@3) and report it in the README.
+## Remaining stages (summary; the detailed plan lives in `docs/stages.md`; stages 1 to 4 are DONE)
 5. **React dashboard**: Matches / Saved / Rejected (with reasons) / Dismissed, stats page, chat panel, approval queue, CV preview.
 6. **Ship it**: Dockerfiles, full compose, GitHub Actions CI (ruff, mypy, pytest, compose smoke test), README with architecture diagram and screenshots, optional PDF/DOCX CV output.
 
@@ -74,7 +78,10 @@ do this without being asked:
 - backend-br/vagas and frontendbr/vagas had only ~47 open issues, mostly senior/pleno: expect few matches from them; company boards matter more.
 - `config.json` commute minutes are rough guesses; cities missing from the table count as too far.
 - Greenhouse dates mean "last updated", not first posted (`list` labels them "updated").
-- Semantic search quality is mediocre on 46 jobs: the embedded text includes up to 3000 chars of body, so company boilerplate dilutes it. Stage 4's retrieval check should compare embedding-text variants (e.g. title + stack + requirements only).
+- Embedded text is now structured facts only (title, company, stack, level, mode, city): recall@3 0.97 vs 0.91 with body text, ~15x fewer tokens. The 26 retrieval questions were drafted by Claude from those same fields (bias toward the short text); he should review them.
+- Agent tool results must say their units: in the first real run gpt-4o-mini reported a count (23 postings) as "23%" and claimed he lacked AWS (he has it). Fixed by labelled units and a `missing_skills` metric; keep tool outputs explicit.
+- LangChain's built-in fake chat models do not implement `bind_tools`; tests use a small `ScriptedModel` subclass. Middleware generics need `list[Any]` under strict mypy.
+- When a limit middleware stops the agent, LangChain's own message would be shown; `JobAgent.ask` replaces it with a plain sentence.
 - Most extracted jobs are in São Paulo city, rated ~75 min in the commute table (a guess): that one number decides most verdicts. Ask him to measure real commutes, then `jobagent reevaluate`.
 - `source_runs` (per-source fetch log) was not built; runs stay CLI-only (he said), and `/health` reports `last_run`.
 - API job ids contain "/" and "#": routes use `{job_id:path}` and clients must send "#" as %23. Specific routes (`/cv`, `/state`, `/prepare`) are declared before `GET /jobs/{job_id:path}` on purpose.
