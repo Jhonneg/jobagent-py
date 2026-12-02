@@ -1,0 +1,12 @@
+{
+  "_howto": "Add companies you'd want to work for. Find the platform and slug with: node src/probe.js <slug>. Entries look like { \"name\": \"Acme\", \"platform\": \"greenhouse\", \"slug\": \"acme\" } with platform = greenhouse | lever | ashby. This file ships EMPTY on purpose: I didn't want to guess company slugs.",
+  "companies": [],
+  "gupy": {
+    "_note": "EXPERIMENTAL and unofficial. Keep enabled=false until you have run `node src/probe.js --gupy` and read Gupy's terms of use.",
+    "enabled": false,
+    "terms": ["desenvolvedor júnior", "desenvolvedor full stack"],
+    "state": "São Paulo",
+    "cities": ["Diadema", "São Bernardo do Campo", "Santo André", "São Caetano do Sul", "São Paulo"],
+    "maxPages": 2
+  }
+}
