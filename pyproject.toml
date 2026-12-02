@@ -16,12 +16,14 @@ dependencies = [
     "pandas>=2.2",          # market analysis
     "fastapi>=0.115",       # the HTTP API (stage 3)
     "uvicorn>=0.30",        # the server that runs the API
+    "langchain>=1.0",       # the agent: tool calling over our own functions (stage 4)
+    "langchain-openai>=1.0", # the OpenAI chat model for the agent (gpt-4o-mini)
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest>=8", "ruff", "mypy",
-    "httpx",                # FastAPI's TestClient needs it
+    "httpx2",               # FastAPI's TestClient needs it (Starlette 1.x prefers httpx2 over httpx)
     "pandas-stubs",         # types for pandas, so mypy --strict can check analytics.py
     "jupyter", "matplotlib", # the analysis notebook only; the app never imports them
 ]

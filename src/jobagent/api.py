@@ -1,0 +1,247 @@
+"""HTTP API over the stored jobs (FastAPI). Start it with `jobagent serve`, then open http://127.0.0.1:8000/docs.
+
+What it does: list and filter jobs, change a job's state, draft an application (never sends anything),
+render the CV, semantic search and market stats.
+What it does NOT do: collect postings. Runs stay `jobagent run` (CLI/cron).
+
+Everything an endpoint needs (storage, LLM, embedder, file paths) comes in one `ApiDeps` object given to
+`create_app`. Production builds it from the environment (`deps_from_env`); tests pass in-memory fakes.
+
+It listens on 127.0.0.1 only and has no login: add authentication before ever exposing it to a network.
+Job ids contain "/" and "#" (e.g. github:backend-br/vagas#123): send "#" as %23 in URLs.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Annotated, Literal, Protocol
+
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse
+
+from .api_models import Health, JobSummary, MarketStats, Page, SearchHit, SkillCount, StateChange, WeekCount
+from .apply import draft_application, render_cv_html, select_for_job
+from .embeddings import Embedder, make_embedder
+from .extract import Llm
+from .llm import make_llm
+from .loaders import load_master
+from .models import Application, Job, JobState, Mode
+from .repository import InMemoryRepository, JsonFileRepository, Repository
+
+DEV_FRONTEND = "http://localhost:5173"  # the Vite dev server of the stage 5 dashboard
+
+
+class VectorIndex(Protocol):
+    """What search needs from storage. PostgresRepository has it; the JSON file does not."""
+
+    def nearest(self, vector: list[float], limit: int = 10) -> list[tuple[str, float]]: ...
+
+
+@dataclass
+class ApiDeps:
+    repo: Repository
+    master_path: Path
+    llm: Llm | None = None  # None: cover notes use the template (no LLM)
+    embedder: Embedder | None = None  # None (or no vectors): /search answers 409
+    vectors: VectorIndex | None = None
+
+
+def deps_from_env(env: Mapping[str, str], *, data_file: Path, master: Path) -> ApiDeps:
+    from .cli import open_repository  # one place decides JSON vs Postgres
+
+    repo = open_repository(env, data_file)
+    is_db = not isinstance(repo, JsonFileRepository)
+    embedder: Embedder | None = None
+    if is_db and (env.get("OPENAI_API_KEY") or env.get("EMBEDDING_PROVIDER") == "fake"):
+        embedder = make_embedder(env)
+    return ApiDeps(
+        repo=repo,
+        master_path=master,
+        llm=make_llm(env),
+        embedder=embedder,
+        vectors=repo if is_db else None,  # type: ignore[arg-type]  # PostgresRepository implements nearest()
+    )
+
+
+def get_deps(request: Request) -> ApiDeps:
+    """FastAPI dependency: the ApiDeps given to create_app. Endpoints ask for it with `d: Deps`."""
+    deps: ApiDeps = request.app.state.deps
+    return deps
+
+
+# Module level on purpose: with `from __future__ import annotations` FastAPI resolves type hints by name,
+# so an alias defined inside create_app() would not be found.
+Deps = Annotated[ApiDeps, Depends(get_deps)]
+
+
+def storage_kind(repo: Repository) -> Literal["postgres", "json", "memory"]:
+    if isinstance(repo, JsonFileRepository):  # check first: it is also an InMemoryRepository
+        return "json"
+    if isinstance(repo, InMemoryRepository):
+        return "memory"
+    return "postgres"
+
+
+def filter_jobs(
+    jobs: list[Job],
+    *,
+    status: Literal["pass", "reject", "all"] = "pass",
+    state: JobState | None = None,
+    mode: Mode | None = None,
+    min_score: int = 0,
+    q: str | None = None,
+) -> list[Job]:
+    """Plain Python over all jobs: fine for a few hundred. Move it into SQL if it ever gets slow."""
+    needle = (q or "").casefold()
+
+    def keep(j: Job) -> bool:
+        company = (j.extracted.company if j.extracted else None) or j.company or ""
+        return (
+            (status == "all" or j.verdict.status == status)
+            and (state is None or j.state == state)
+            and (mode is None or (j.extracted is not None and j.extracted.mode == mode))
+            and j.verdict.score >= min_score
+            and (not needle or needle in j.title.casefold() or needle in company.casefold())
+        )
+
+    found = [j for j in jobs if keep(j)]
+    found.sort(key=lambda j: (-j.verdict.score, -j.posted_at.timestamp()))
+    return found
+
+
+def create_app(deps: ApiDeps) -> FastAPI:
+    app = FastAPI(
+        title="job-agent API",
+        description="Stored junior developer postings: filter, review, draft applications. Sends nothing.",
+        version="0.3.0",
+    )
+    app.state.deps = deps
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[DEV_FRONTEND],
+        allow_methods=["GET", "PATCH", "POST"],
+        allow_headers=["*"],
+    )
+
+    def find(d: ApiDeps, job_id: str) -> Job:
+        job = d.repo.get(job_id)
+        if job is None:
+            raise HTTPException(404, f"no job with id {job_id!r} (send '#' as %23)")
+        return job
+
+    @app.get("/health")
+    def health(d: Deps) -> Health:
+        return Health(
+            status="ok",
+            storage=storage_kind(d.repo),
+            jobs=len(d.repo.all()),
+            last_run=d.repo.last_run,
+            search=d.vectors is not None and d.embedder is not None,
+        )
+
+    @app.get("/jobs")
+    def list_jobs(
+        d: Deps,
+        status: Literal["pass", "reject", "all"] = "pass",
+        state: JobState | None = None,
+        mode: Mode | None = None,
+        min_score: Annotated[int, Query(ge=0, le=100)] = 0,
+        q: Annotated[str | None, Query(max_length=100, description="text in the title or company")] = None,
+        limit: Annotated[int, Query(ge=1, le=200)] = 50,
+        offset: Annotated[int, Query(ge=0)] = 0,
+    ) -> Page[JobSummary]:
+        found = filter_jobs(d.repo.all(), status=status, state=state, mode=mode, min_score=min_score, q=q)
+        items = [JobSummary.from_job(j) for j in found[offset : offset + limit]]
+        return Page[JobSummary](items=items, total=len(found), limit=limit, offset=offset)
+
+    # The specific routes come before GET /jobs/{job_id:path}: a job id contains "/", so that route would
+    # otherwise also match ".../cv".
+    @app.get("/jobs/{job_id:path}/cv", response_class=HTMLResponse)
+    def cv(d: Deps, job_id: str) -> HTMLResponse:
+        """The CV for this job as HTML (print it to PDF in the browser).
+
+        Uses the drafted application's selection when there is one, otherwise picks facts now (no LLM).
+        """
+        job = find(d, job_id)
+        master = load_master(d.master_path)
+        selection = job.application.selection if job.application else select_for_job(master, job)
+        return HTMLResponse(render_cv_html(master, selection))
+
+    @app.patch("/jobs/{job_id:path}/state")
+    def change_state(d: Deps, job_id: str, change: StateChange) -> Job:
+        updated = find(d, job_id).model_copy(update={"state": change.state})
+        d.repo.put(updated)
+        d.repo.save()
+        return updated
+
+    @app.post("/jobs/{job_id:path}/prepare")
+    def prepare(d: Deps, job_id: str) -> Application:
+        """Draft a cover note and pick CV facts from master.json.
+
+        The draft is stored, never sent: read it, fix it and apply yourself.
+        """
+        job = find(d, job_id)
+        application = draft_application(load_master(d.master_path), job, d.llm)
+        d.repo.put(job.model_copy(update={"application": application}))
+        d.repo.save()
+        return application
+
+    @app.get("/jobs/{job_id:path}")
+    def get_job(d: Deps, job_id: str) -> Job:
+        return find(d, job_id)
+
+    @app.get("/search")
+    def search(
+        d: Deps,
+        q: Annotated[str, Query(min_length=2, max_length=200)],
+        status: Literal["pass", "reject", "all"] = "all",
+        limit: Annotated[int, Query(ge=1, le=50)] = 10,
+    ) -> list[SearchHit]:
+        if d.vectors is None or d.embedder is None:
+            raise HTTPException(
+                409, "search needs the database (DATABASE_URL) and an embedder (OPENAI_API_KEY)"
+            )
+        vector = d.embedder.embed([q]).vectors[0]
+        hits: list[SearchHit] = []
+        for job_id, distance in d.vectors.nearest(vector, limit=limit * 3 if status != "all" else limit):
+            job = d.repo.get(job_id)
+            if job and (status == "all" or job.verdict.status == status):
+                hits.append(SearchHit(similarity=round(1 - distance, 4), job=JobSummary.from_job(job)))
+        return hits[:limit]
+
+    @app.get("/stats/skills")
+    def skills(d: Deps, limit: Annotated[int, Query(ge=1, le=50)] = 15) -> list[SkillCount]:
+        from .analytics import jobs_frame, top_skills  # pandas is slow to import; only stats need it
+
+        counts = top_skills(jobs_frame(d.repo.all()), limit)
+        return [SkillCount(skill=str(skill), count=int(n)) for skill, n in counts.items()]
+
+    @app.get("/stats/market")
+    def market(d: Deps) -> MarketStats:
+        from .analytics import commute_bands, jobs_frame, junior_share, mode_share, postings_per_week
+
+        df = jobs_frame(d.repo.all())
+        return MarketStats(
+            jobs=len(df),
+            read_by_llm=int(df["extracted"].sum()),
+            matches=int((df["status"] == "pass").sum()),
+            junior_share=round(junior_share(df), 4),
+            mode_share={str(k): round(float(v), 4) for k, v in mode_share(df).items()},
+            commute_bands={str(k): int(v) for k, v in commute_bands(df).items()},
+            per_week=[
+                WeekCount(week=f"{w:%Y-%m-%d}", count=int(n)) for w, n in postings_per_week(df).items()
+            ],
+        )
+
+    return app
+
+
+def serve(env: Mapping[str, str], *, port: int, data_file: Path, master: Path) -> None:
+    import uvicorn
+
+    deps = deps_from_env(env, data_file=data_file, master=master)
+    # 127.0.0.1 only: there is no login, so the API must not be reachable from the network.
+    uvicorn.run(create_app(deps), host="127.0.0.1", port=port)

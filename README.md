@@ -4,9 +4,9 @@ Collects junior developer postings from public sources, extracts the requirement
 what doesn't fit you (stack, seniority, distance, location rules), and **prepares** a tailored CV and cover note
 for the ones that do. It never applies for you.
 
-Stages 1 and 2 of the Python rewrite are done: the tested core, a CLI, and PostgreSQL + pgvector storage with
-embeddings, semantic search and a pandas market analysis. Later stages add FastAPI, a LangChain agent with tools,
-a React dashboard, and Docker/CI.
+Stages 1 to 3 of the Python rewrite are done: the tested core and a CLI; PostgreSQL + pgvector storage with
+embeddings, semantic search and a pandas market analysis; and a FastAPI HTTP API. Later stages add a LangChain
+agent with tools, a React dashboard, and Docker/CI.
 
 ## Rules (do not break)
 
@@ -59,6 +59,27 @@ Postgres tests (they use a separate `jobagent_test` database that the container 
 TEST_DATABASE_URL=postgresql+psycopg://jobagent:jobagent@localhost:5433/jobagent_test pytest
 ```
 
+## HTTP API (stage 3)
+
+```bash
+jobagent serve                  # http://127.0.0.1:8000 ; try every endpoint at http://127.0.0.1:8000/docs
+```
+
+| Endpoint | What it does |
+|---|---|
+| `GET /health` | storage in use, number of jobs, last run, whether search is available |
+| `GET /jobs?status=pass\|reject\|all&state=&mode=&min_score=&q=&limit=&offset=` | jobs, best score first, paged |
+| `GET /jobs/{id}` | one job with its extraction, verdict and drafted application |
+| `PATCH /jobs/{id}/state` `{"state": "saved"}` | `new`, `saved` or `dismissed` |
+| `POST /jobs/{id}/prepare` | draft a cover note and pick CV facts; stored, **never sent**; returns claim-check warnings |
+| `GET /jobs/{id}/cv` | the CV as HTML (print it to PDF from the browser) |
+| `GET /search?q=&status=&limit=` | semantic search (needs the database and `jobagent embed`) |
+| `GET /stats/skills`, `GET /stats/market` | the `analyze` numbers as JSON |
+
+Job ids contain `/` and `#` (`github:backend-br/vagas#123`): send `#` as `%23`. The API does not collect postings:
+runs stay `jobagent run`. It listens on 127.0.0.1 only and has **no login**: add authentication before ever exposing it
+to a network. CORS allows only the local dashboard dev server (`http://localhost:5173`).
+
 Schema changes: edit `src/jobagent/db.py`, then `alembic revision --autogenerate -m "what changed"`,
 **read the generated file** (autogenerate misses things, e.g. extensions), then `alembic upgrade head`.
 
@@ -84,10 +105,11 @@ src/jobagent/
   db.py          database tables (SQLAlchemy 2.0); pg_repository.py: the Postgres Repository + vectors
   embeddings.py  Embedder interface, OpenAI + offline fake, embed only new/changed jobs
   analytics.py   pandas market analysis (pure functions over a DataFrame)
+  api.py         FastAPI app (create_app + ApiDeps); api_models.py: request/response shapes
   apply.py       fact selection, CV HTML, cover note, claim check
   llm.py http.py LLM providers (anthropic | openai | mock) over a small injectable HTTP client
   sources/       github issues, greenhouse/lever/ashby, gupy (disabled: its terms forbid aggregating)
-  cli.py         run | list | prepare | probe | import-json | reevaluate | embed | search | analyze
+  cli.py         run | list | prepare | probe | import-json | reevaluate | embed | search | analyze | serve
 migrations/      Alembic migrations          docker-compose.yml  the local database
 notebooks/       market_analysis.ipynb (saved without outputs)
 tests/           pytest, fixtures, fake HTTP (no network in tests)

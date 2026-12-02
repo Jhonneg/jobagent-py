@@ -11,6 +11,7 @@ python -m jobagent reevaluate [--dry-run]                re-apply config.json ru
 python -m jobagent embed                                 embed new/changed jobs (OpenAI)
 python -m jobagent search "backend node remoto"          semantic search over embedded jobs
 python -m jobagent analyze                               market summary (pandas)
+python -m jobagent serve [--port 8000]                   HTTP API on 127.0.0.1, docs at /docs
 """
 
 from __future__ import annotations
@@ -125,6 +126,9 @@ def _parser() -> argparse.ArgumentParser:
     search.add_argument("--limit", type=int, default=10)
 
     sub.add_parser("analyze", parents=[common], help="summary of the market in your stored postings")
+
+    serve = sub.add_parser("serve", parents=[common], help="start the HTTP API on 127.0.0.1 (docs at /docs)")
+    serve.add_argument("--port", type=int, default=8000)
     return parser
 
 
@@ -184,6 +188,12 @@ def main(
 
     def log(message: str) -> None:
         print(message, file=sys.stderr)
+
+    if args.command == "serve":
+        from .api import serve  # FastAPI and uvicorn load only for this command
+
+        serve(env, port=args.port, data_file=data_file, master=Path(args.master))
+        return 0
 
     if args.command == "probe":
         hits, errors = probe_slug(args.slug, http)
