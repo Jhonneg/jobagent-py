@@ -1,0 +1,31 @@
+{
+  "sources": [
+    { "type": "github-issues", "repo": "backend-br/vagas", "labels": [] },
+    { "type": "github-issues", "repo": "frontendbr/vagas", "labels": [] }
+  ],
+  "maxPages": 3,
+  "maxAgeDays": 30,
+  "maxLlmCallsPerRun": 100,
+  "profile": {
+    "home": "Diadema, SP",
+    "maxCommuteMinutes": 60,
+    "borderlineMinutes": 30,
+    "maxYearsRequired": 2,
+    "minStackOverlap": 1,
+    "degreeFinishing": true,
+    "stack": [
+      "typescript", "javascript", "node.js", "express", "react", "next.js",
+      "html", "css", "tailwind", "postgresql", "mongodb", "sql", "docker",
+      "aws", "git", "github actions", "jest", "rest", "python", "socket.io"
+    ],
+    "commuteMinutesFromHome": {
+      "_note": "ROUGH GUESSES by public transport from Diadema. Edit these. A city not listed here is treated as too far for on-site/hybrid jobs.",
+      "diadema": 15,
+      "sao bernardo do campo": 45,
+      "santo andre": 55,
+      "sao caetano do sul": 60,
+      "maua": 75,
+      "sao paulo": 75
+    }
+  }
+}

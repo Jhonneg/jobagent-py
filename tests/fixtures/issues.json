@@ -1,0 +1,44 @@
+[
+  {
+    "number": 1, "html_url": "https://github.com/fixture/vagas/issues/1", "created_at": "2026-11-26T10:00:00Z",
+    "title": "[Remoto] Desenvolvedor(a) Full Stack Júnior (Node.js + React) na Alfa",
+    "labels": [{"name":"Remoto"},{"name":"Júnior"},{"name":"CLT"},{"name":"Node.js"},{"name":"React"}],
+    "body": "Buscamos pessoa desenvolvedora para atuar com Node.js, React, TypeScript e PostgreSQL. Graduação em andamento em TI. Sem exigência de experiência anterior."
+  },
+  {
+    "number": 2, "html_url": "https://github.com/fixture/vagas/issues/2", "created_at": "2026-11-25T09:00:00Z",
+    "title": "[Híbrido / São Bernardo do Campo] Desenvolvedor Backend Júnior na Beta",
+    "labels": [{"name":"Híbrido"},{"name":"Júnior"},{"name":"Node.js"},{"name":"Docker"}],
+    "body": "APIs REST em Node.js e Express, banco PostgreSQL, Docker e Git. Duas vezes por semana no escritório."
+  },
+  {
+    "number": 3, "html_url": "https://github.com/fixture/vagas/issues/3", "created_at": "2026-11-26T08:00:00Z",
+    "title": "[Remoto] Senior Front-end Engineer na Gama",
+    "labels": [{"name":"Remoto"},{"name":"Sênior"},{"name":"React"}],
+    "body": "React, TypeScript, 7 anos de experiência."
+  },
+  {
+    "number": 4, "html_url": "https://github.com/fixture/vagas/issues/4", "created_at": "2026-11-24T08:00:00Z",
+    "title": "[Joinville/SC] Back-end Júnior (Node.js)",
+    "labels": [{"name":"Presencial"},{"name":"Júnior"},{"name":"Node.js"}],
+    "body": "Node.js e MongoDB, presencial em Joinville."
+  },
+  {
+    "number": 5, "html_url": "https://github.com/fixture/vagas/issues/5", "created_at": "2026-11-24T12:00:00Z",
+    "title": "[Híbrido / São Bernardo do Campo] Desenvolvedor Java Júnior na Delta",
+    "labels": [{"name":"Híbrido"},{"name":"Júnior"},{"name":"Java"}],
+    "body": "Java, Spring Boot e Oracle."
+  },
+  {
+    "number": 6, "html_url": "https://github.com/fixture/vagas/issues/6", "created_at": "2026-11-23T12:00:00Z",
+    "title": "[Híbrido / São Paulo, Brasil] Desenvolvedor Fullstack Júnior (React/Node) na Épsilon",
+    "labels": [{"name":"Híbrido"},{"name":"Júnior"},{"name":"React"},{"name":"Node.js"}],
+    "body": "Mínimo 1 ano de experiência com React e Node.js. Ensino superior completo ou em andamento."
+  },
+  {
+    "number": 7, "html_url": "https://github.com/fixture/vagas/issues/7", "created_at": "2026-11-22T12:00:00Z",
+    "title": "[Remoto] Desenvolvedor Júnior Python na Zeta",
+    "labels": [{"name":"Remoto"},{"name":"Júnior"},{"name":"Python"}],
+    "body": "Python e Django. Exigimos 3 anos de experiência."
+  }
+]
