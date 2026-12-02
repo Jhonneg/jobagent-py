@@ -1,5 +1,5 @@
 """Where jobs are kept. The pipeline only knows the `Repository` interface (ports and adapters),
-so stage 2 can add a Postgres implementation without touching the domain code."""
+so storage can change (JSON file -> Postgres in pg_repository.py) without touching the domain code."""
 
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ class Repository(Protocol):
     def get(self, job_id: str) -> Job | None: ...
     def put(self, job: Job) -> None: ...
     def all(self) -> list[Job]: ...
+    def save(self) -> None: ...  # make changes durable (a no-op where every put is already saved)
 
 
 class InMemoryRepository:
@@ -39,6 +40,9 @@ class InMemoryRepository:
 
     def all(self) -> list[Job]:
         return list(self._jobs.values())
+
+    def save(self) -> None:
+        """Nothing to write: everything lives in memory."""
 
 
 class JsonFileRepository(InMemoryRepository):

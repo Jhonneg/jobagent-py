@@ -4,8 +4,9 @@ Collects junior developer postings from public sources, extracts the requirement
 what doesn't fit you (stack, seniority, distance, location rules), and **prepares** a tailored CV and cover note
 for the ones that do. It never applies for you.
 
-This is stage 1 of the Python rewrite: the tested core and a CLI. Later stages add Postgres + pgvector,
-FastAPI, a LangChain agent with tools, a React dashboard, and Docker/CI.
+Stages 1 and 2 of the Python rewrite are done: the tested core, a CLI, and PostgreSQL + pgvector storage with
+embeddings, semantic search and a pandas market analysis. Later stages add FastAPI, a LangChain agent with tools,
+a React dashboard, and Docker/CI.
 
 ## Rules (do not break)
 
@@ -23,15 +24,43 @@ pip install -e ".[dev]"
 cp .env.example .env            # add a key, or set LLM_PROVIDER=mock to stay offline
 cp master.example.json master.json   # then replace it with your own facts
 
-pytest                          # 36 tests, no network needed
-python -m jobagent run --fixture tests/fixtures/issues.json --now 2026-11-27T12:00:00Z   # offline demo
-python -m jobagent list                  # best matches first (--status reject to see why jobs were dropped)
-python -m jobagent prepare "<job id>"    # writes data/applications/<id>.cover.txt and .cv.html
-python -m jobagent run                   # real run: GitHub issues + watchlist.json companies
-python -m jobagent probe <company-slug>  # which board (greenhouse / lever / ashby) hosts a company?
+pytest                          # offline; the Postgres tests are skipped (see below)
+jobagent run --fixture tests/fixtures/issues.json --now 2026-11-27T12:00:00Z   # offline demo
+jobagent list                   # best matches first (--status reject to see why jobs were dropped)
+jobagent prepare "<job id>"     # writes data/applications/<id>.cover.txt and .cv.html
+jobagent run                    # real run: GitHub issues + watchlist.json companies
+jobagent probe <company-slug>   # which board (greenhouse / lever / ashby) hosts a company?
 ```
 
-Without `pip install -e .`, prefix commands with `PYTHONPATH=src`.
+`jobagent` is installed by `pip install -e .`; `python -m jobagent` works too.
+
+## Database, embeddings and analysis (stage 2)
+
+Without `DATABASE_URL`, jobs are kept in `data/jobs.json` as before. With it, they live in PostgreSQL, which also
+stores one embedding (vector) per job for semantic search.
+
+```bash
+docker compose up -d db         # Postgres 17 + pgvector on 127.0.0.1:5433 (data in a docker volume)
+# add DATABASE_URL to .env (the line is in .env.example)
+alembic upgrade head            # create or update the tables
+jobagent import-json            # one-off: copy data/jobs.json into the database (no LLM calls)
+
+jobagent run                    # same as before, now writing to Postgres
+jobagent reevaluate --dry-run   # after editing config.json: what would change? (no LLM calls)
+jobagent reevaluate             # apply it
+jobagent embed                  # embed new/changed jobs with OpenAI text-embedding-3-small (cheap; prints the cost)
+jobagent search "vaga júnior react typescript"
+jobagent analyze                # top skills, work mode, distance, postings per week
+jupyter lab notebooks/market_analysis.ipynb   # the same analysis with charts
+```
+
+Postgres tests (they use a separate `jobagent_test` database that the container creates):
+```bash
+TEST_DATABASE_URL=postgresql+psycopg://jobagent:jobagent@localhost:5433/jobagent_test pytest
+```
+
+Schema changes: edit `src/jobagent/db.py`, then `alembic revision --autogenerate -m "what changed"`,
+**read the generated file** (autogenerate misses things, e.g. extensions), then `alembic upgrade head`.
 
 ## How a run works
 
@@ -52,10 +81,15 @@ src/jobagent/
   filter.py      hard rejects, flags and the 0-100 score (pure functions)
   pipeline.py    the run loop above
   repository.py  Repository protocol + in-memory and JSON-file implementations
+  db.py          database tables (SQLAlchemy 2.0); pg_repository.py: the Postgres Repository + vectors
+  embeddings.py  Embedder interface, OpenAI + offline fake, embed only new/changed jobs
+  analytics.py   pandas market analysis (pure functions over a DataFrame)
   apply.py       fact selection, CV HTML, cover note, claim check
   llm.py http.py LLM providers (anthropic | openai | mock) over a small injectable HTTP client
-  sources/       github issues, greenhouse/lever/ashby, gupy (experimental, off)
-  cli.py         run | list | prepare | probe
+  sources/       github issues, greenhouse/lever/ashby, gupy (disabled: its terms forbid aggregating)
+  cli.py         run | list | prepare | probe | import-json | reevaluate | embed | search | analyze
+migrations/      Alembic migrations          docker-compose.yml  the local database
+notebooks/       market_analysis.ipynb (saved without outputs)
 tests/           pytest, fixtures, fake HTTP (no network in tests)
 ```
 
