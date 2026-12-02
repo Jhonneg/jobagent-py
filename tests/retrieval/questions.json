@@ -1,0 +1,31 @@
+{
+  "_about": "Drafted by Claude on 2026-12-02 from the 46 postings the LLM read in his database; Jhonne reviews them. Each question lists the job ids a good search should return in its top 3. Used by `jobagent retrieval-check` (needs the database).",
+  "questions": [
+    {"question": "vaga júnior back-end Python com IA", "expected": ["github:backend-br/vagas#12493"]},
+    {"question": "IA generativa com LangChain e LangGraph", "expected": ["greenhouse:btgpactual#5544838004"]},
+    {"question": "desenvolvedor mobile iOS com SwiftUI", "expected": ["greenhouse:btgpactual#6191380004"]},
+    {"question": "Android com Kotlin Multiplatform", "expected": ["greenhouse:btgpactual#6191382004", "greenhouse:btgpactual#6191380004"]},
+    {"question": "frontend Angular júnior", "expected": ["greenhouse:btgpactual#6013398004", "greenhouse:btgpactual#6191384004"]},
+    {"question": "backend Node.js com TypeScript", "expected": ["greenhouse:btgpactual#6191386004", "greenhouse:btgpactual#6192350004", "greenhouse:gympass#8925736002"]},
+    {"question": "SAP ABAP", "expected": ["greenhouse:c6bank#4756328005"]},
+    {"question": "Salesforce developer", "expected": ["greenhouse:getnet#5018787101"]},
+    {"question": "PHP e MySQL em Curitiba", "expected": ["greenhouse:ebanx#7801094003"]},
+    {"question": "SRE developer platform", "expected": ["greenhouse:c6bank#4712712005"]},
+    {"question": "Java Spring Boot em Belo Horizonte", "expected": ["greenhouse:inter#4676465005", "greenhouse:inter#4677972005"]},
+    {"question": "desenvolvedor de dados júnior com SQL Server e Python", "expected": ["lever:ciandt#d1dc0a9d-6fd5-4ab1-b8cd-1f0d24376c20"]},
+    {"question": "C# .NET para electronic trading", "expected": ["greenhouse:btgpactual#6207962004", "greenhouse:btgpactual#6191931004", "greenhouse:btgpactual#5681189004"]},
+    {"question": "remote .NET developer", "expected": ["lever:ciandt#69ba4d9b-b9c3-4411-b3f9-ef46e27d956e"]},
+    {"question": "Kotlin backend remoto", "expected": ["lever:ciandt#d6754ade-f9a5-4145-8a4d-61e7b71c1f36"]},
+    {"question": "AI developer with Java, Angular and LLMs", "expected": ["lever:ciandt#aca75e96-9f0f-4b50-941e-a298af36128a"]},
+    {"question": "agentes de IA e GenAI no back-end com FastAPI", "expected": ["greenhouse:inter#4662330005", "greenhouse:btgpactual#5544838004"]},
+    {"question": "vaga para assistente ou júnior em engenharia de software", "expected": ["greenhouse:xpinc#8147533002", "greenhouse:btgpactual#5691138004"]},
+    {"question": "automação com inteligência artificial e machine learning", "expected": ["greenhouse:btgpactual#6272121004", "greenhouse:btgpactual#6001998004"]},
+    {"question": "remote Node.js backend with Postgres and Kubernetes", "expected": ["greenhouse:gympass#8925736002"]},
+    {"question": "risco e capital regulatório com .NET e AWS Athena", "expected": ["greenhouse:btgpactual#5641119004"]},
+    {"question": "backend .NET para commodities", "expected": ["greenhouse:btgpactual#5984656004"]},
+    {"question": "full stack com NestJS e .NET", "expected": ["greenhouse:btgpactual#6234982004"]},
+    {"question": ".NET com Kafka e Protobuf", "expected": ["greenhouse:btgpactual#6188637004"]},
+    {"question": "Java Spring com Oracle no private banking", "expected": ["greenhouse:btgpactual#5822350004"]},
+    {"question": "software production engineer in Singapore", "expected": ["greenhouse:ebanx#8040041003"]}
+  ]
+}

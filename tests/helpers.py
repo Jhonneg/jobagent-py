@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -97,3 +98,25 @@ class FakeHttp:
 
 def ok_json(data: Any) -> FakeHttp:
     return FakeHttp(lambda _call: HttpResponse(200, data=data))
+
+
+class MemoryVectors:
+    """A tiny stand-in for pgvector: exact cosine distance over vectors kept in a dict."""
+
+    def __init__(self) -> None:
+        self.vectors: dict[str, list[float]] = {}
+
+    def embedding_hashes(self) -> dict[str, str]:
+        return {}
+
+    def put_embedding(self, job_id, *, model, text_hash, vector, now):  # noqa: ANN001, ANN201
+        self.vectors[job_id] = vector
+
+    def nearest(self, vector: list[float], limit: int = 10) -> list[tuple[str, float]]:
+        def distance(v: list[float]) -> float:
+            dot = sum(a * b for a, b in zip(v, vector, strict=True))
+            return 1 - dot / (math.sqrt(sum(a * a for a in v)) * math.sqrt(sum(b * b for b in vector)) or 1)
+
+        return sorted(((job_id, distance(v)) for job_id, v in self.vectors.items()), key=lambda x: x[1])[
+            :limit
+        ]

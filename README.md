@@ -4,9 +4,9 @@ Collects junior developer postings from public sources, extracts the requirement
 what doesn't fit you (stack, seniority, distance, location rules), and **prepares** a tailored CV and cover note
 for the ones that do. It never applies for you.
 
-Stages 1 to 3 of the Python rewrite are done: the tested core and a CLI; PostgreSQL + pgvector storage with
-embeddings, semantic search and a pandas market analysis; and a FastAPI HTTP API. Later stages add a LangChain
-agent with tools, a React dashboard, and Docker/CI.
+Stages 1 to 4 of the Python rewrite are done: the tested core and a CLI; PostgreSQL + pgvector storage with
+embeddings, semantic search and a pandas market analysis; a FastAPI HTTP API; and a LangChain chat agent with tools
+and a small retrieval check. Later stages add a React dashboard, and Docker/CI.
 
 ## Rules (do not break)
 
@@ -75,10 +75,38 @@ jobagent serve                  # http://127.0.0.1:8000 ; try every endpoint at 
 | `GET /jobs/{id}/cv` | the CV as HTML (print it to PDF from the browser) |
 | `GET /search?q=&status=&limit=` | semantic search (needs the database and `jobagent embed`) |
 | `GET /stats/skills`, `GET /stats/market` | the `analyze` numbers as JSON |
+| `POST /chat` | ask the agent (stage 4); 409 without `OPENAI_API_KEY` |
 
 Job ids contain `/` and `#` (`github:backend-br/vagas#123`): send `#` as `%23`. The API does not collect postings:
 runs stay `jobagent run`. It listens on 127.0.0.1 only and has **no login**: add authentication before ever exposing it
 to a network. CORS allows only the local dashboard dev server (`http://localhost:5173`).
+
+## Chat agent (stage 4)
+
+```bash
+jobagent chat                   # ask in the terminal: "what's new that fits me?", "which skill am I missing most?"
+```
+Also available as `POST /chat` in the API (send the conversation; the reply includes the tools the agent used).
+
+The agent (LangChain 1.x `create_agent`, OpenAI `gpt-4o-mini`) is a thin layer over tested code. It has five tools:
+`search_postings`, `recent_matches`, `market_stats` (a fixed list of metrics, no SQL from the model), `score_match`,
+and `draft_application`, which only saves a draft. **No tool can send, apply, email, log in or browse.** Posting text
+is treated as data, never as instructions. Limits per question: 6 tool calls, 8 model calls, 800 output tokens per call.
+
+**Cost:** each answer prints its tokens and estimated cost; a typical question costs about US$0.0002-0.0003, so the
+US$5 monthly budget covers thousands of questions. Set the same limit on the OpenAI account as a hard stop.
+
+### Retrieval check
+`jobagent retrieval-check` embeds 26 hand-checked questions (`tests/retrieval/questions.json`) and every job, then
+measures recall@3: the share of expected jobs found in the top 3. Measured on 2026-12-02 over 46 postings:
+
+| embedded text | recall@3 | questions with no hit |
+|---|---|---|
+| short: title, company, stack, level, mode, city (**used now**) | 0.97 | 0 |
+| full: title, company, stack + 3000 characters of body | 0.91 | 1 |
+
+The short text also costs about 15 times fewer tokens. Caveat: the questions were drafted from the same structured
+fields the short text contains, which favours it; they are small and hand-made on purpose (no reranking, no hybrid search).
 
 Schema changes: edit `src/jobagent/db.py`, then `alembic revision --autogenerate -m "what changed"`,
 **read the generated file** (autogenerate misses things, e.g. extensions), then `alembic upgrade head`.
@@ -106,10 +134,14 @@ src/jobagent/
   embeddings.py  Embedder interface, OpenAI + offline fake, embed only new/changed jobs
   analytics.py   pandas market analysis (pure functions over a DataFrame)
   api.py         FastAPI app (create_app + ApiDeps); api_models.py: request/response shapes
+  agent.py       the LangChain agent: system prompt, call limits, token/cost accounting
+  agent_tools.py the agent's five tools (thin wrappers; none can send anything)
+  retrieval.py   recall@3 check of semantic search, per embedded-text variant
   apply.py       fact selection, CV HTML, cover note, claim check
   llm.py http.py LLM providers (anthropic | openai | mock) over a small injectable HTTP client
   sources/       github issues, greenhouse/lever/ashby, gupy (disabled: its terms forbid aggregating)
-  cli.py         run | list | prepare | probe | import-json | reevaluate | embed | search | analyze | serve
+  cli.py         run | list | prepare | probe | import-json | reevaluate | embed | search | analyze | serve |
+                 chat | retrieval-check
 migrations/      Alembic migrations          docker-compose.yml  the local database
 notebooks/       market_analysis.ipynb (saved without outputs)
 tests/           pytest, fixtures, fake HTTP (no network in tests)

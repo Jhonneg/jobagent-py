@@ -1,10 +1,8 @@
 """HTTP API tests: FastAPI's TestClient against in-memory storage and fakes (no network, no database)."""
 
-import math
-
 import pytest
 from fastapi.testclient import TestClient
-from helpers import NOW, ROOT, fixture_postings, make_job
+from helpers import NOW, ROOT, MemoryVectors, fixture_postings, make_job
 
 from jobagent.api import ApiDeps, create_app, filter_jobs
 from jobagent.embeddings import FakeEmbedder, embed_jobs, embedding_text
@@ -15,28 +13,6 @@ from jobagent.repository import InMemoryRepository
 MASTER = ROOT / "master.example.json"
 JOB1 = "github:fixture/vagas#1"  # remote junior Node/React: passes
 JOB1_URL = "/jobs/github:fixture/vagas%231"  # "#" must be sent as %23, the "/" can stay
-
-
-class MemoryVectors:
-    """A tiny stand-in for pgvector: exact cosine distance over vectors kept in a dict."""
-
-    def __init__(self) -> None:
-        self.vectors: dict[str, list[float]] = {}
-
-    def embedding_hashes(self) -> dict[str, str]:
-        return {}
-
-    def put_embedding(self, job_id, *, model, text_hash, vector, now):  # noqa: ANN001, ANN201
-        self.vectors[job_id] = vector
-
-    def nearest(self, vector: list[float], limit: int = 10) -> list[tuple[str, float]]:
-        def distance(v: list[float]) -> float:
-            dot = sum(a * b for a, b in zip(v, vector, strict=True))
-            return 1 - dot / (math.sqrt(sum(a * a for a in v)) * math.sqrt(sum(b * b for b in vector)) or 1)
-
-        return sorted(((job_id, distance(v)) for job_id, v in self.vectors.items()), key=lambda x: x[1])[
-            :limit
-        ]
 
 
 @pytest.fixture

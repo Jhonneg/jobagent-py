@@ -1,6 +1,6 @@
 # Architecture
 
-**Status legend:** `[built]` exists and is tested (stages 1-3). `[decided]` agreed with Jhonne. `[proposed]` is Claude's
+**Status legend:** `[built]` exists and is tested (stages 1-4). `[decided]` agreed with Jhonne. `[proposed]` is Claude's
 design, to be confirmed with him when the stage starts. Do not treat `[proposed]` items as requirements.
 
 ## Data flow `[built]` for steps 1-9 (dashboard and agent still to come)
@@ -14,7 +14,7 @@ sources (GitHub issues, Greenhouse/Lever/Ashby, optional Gupy)
    -> 6 evaluate -> Verdict          filter.evaluate (hard rejects, flags, score 0-100)
    -> 7 store Job                    Repository: JSON file, or Postgres when DATABASE_URL is set
    -> 8 embed posting text           `jobagent embed`: OpenAI text-embedding-3-small into pgvector
-   -> 9 serve: CLI, HTTP API (`jobagent serve`), later the dashboard and agent (stages 4-5)
+   -> 9 serve: CLI, HTTP API (`jobagent serve`), chat agent (`jobagent chat`, `POST /chat`); dashboard in stage 5
 prepare (on demand): apply.select_for_job -> render_cv_html + cover note -> check_claims -> Application
 ```
 A posting whose extraction fails is **not stored**, so the next run retries it. Free checks always run before any LLM call.
@@ -40,7 +40,7 @@ when `DATABASE_URL` is set. Every `put` commits at once, so Ctrl+C never loses p
 - `runs`: `id`, `finished_at` (gives `last_run`). The proposed per-source `source_runs` was not built; add it with `POST /runs` in stage 3 if needed.
 - Optional later: `llm_calls` (provider, model, tokens, estimated cost) to show cost guards on the dashboard.
 
-Embedding text: title, company, extracted stack and the first 3000 characters of the body; only jobs that reached extraction;
+Embedding text (changed in stage 4 after the retrieval check): title, company, stack, level, mode, city; only jobs that reached extraction;
 batches of 100. Search: cosine distance, exact scan (no ANN index at this size). Measured 2026-12-02: 46 jobs, 32,887 tokens, US$0.0007.
 Quality is mediocre (body boilerplate dilutes the vector); stage 4's retrieval check should compare embedding-text variants.
 
@@ -71,19 +71,21 @@ A module-level `Deps` dependency hands it to each endpoint, so tests build the a
 - Not built (he said): `POST /runs`/`GET /runs`. Collection stays `jobagent run` from the CLI or cron.
 CORS allows only `http://localhost:5173` (the stage 5 Vite dev server). OpenAPI at `/docs`, generated from `api_models.py`.
 
-## Agent `[proposed]`, stage 4
-A thin LangChain tool-calling layer over the deterministic pipeline. LangChain's agent APIs change often: check the current
-documentation for the recommended way to build a tool-calling agent before writing code.
-Tools (all read-only except `draft_application`, which only writes a draft):
-- `search_postings(query, filters)`: semantic search + metadata filters; returns ids, titles, scores, flags. Never returns raw job text longer than a short snippet.
-- `market_stats(metric, filters)`: **fixed, parameterised** pandas/SQL queries chosen from an allow-list (top skills, remote share, by city, by week). No free-form SQL from the model.
-- `score_match(job_id)`: returns the stored verdict and the overlap with his stack.
-- `draft_application(job_id)`: runs `apply.draft_application` and saves it; returns the cover text, the selected projects and the claim-check warnings.
-There is **no** tool that submits, emails, logs in, scrapes or writes outside the database.
-Memory: none by default. Each call gets what it needs from the database and `master.json`; chat history lives in the React session.
-If persistence is wanted later, add a `chat_messages` table. Treat all posting text as data, never as instructions (prompt-injection guardrail).
-Retrieval check (the ceiling for evaluation): 20 to 30 hand-written questions, each with the expected posting ids; report recall@3 and a
-table comparing two chunk/embedding-text choices in the README.
+## Agent `[built]` in stage 4
+LangChain 1.x (`langchain` 1.5, checked against the installed source): `create_agent(model, tools, system_prompt, middleware)`
+with `ToolCallLimitMiddleware(run_limit=6, exit_behavior="end")` and `ModelCallLimitMiddleware(run_limit=8)`. Model: OpenAI
+`gpt-4o-mini` (temperature 0, 800 output tokens per call), also used for drafting cover notes (he said). `JobAgent.ask` returns the
+answer, the tool calls made, tokens and estimated cost; history keeps only human/assistant text between questions.
+Tools (`agent_tools.py`, all read-only except `draft_application`, which only writes a draft):
+- `search_postings(query, only_matches, limit)`: semantic search (pgvector), keyword fallback without the database; 200-char snippets.
+- `recent_matches(days, limit)`: passed jobs posted in the last N days (added: "what's new" is not a search query).
+- `market_stats(metric)`: allow-list `top_skills`, `missing_skills`, `work_mode`, `commute_bands`, `per_week`, `junior_share`; every result states its unit. No SQL from the model.
+- `score_match(job_id)`: verdict, reasons, flags, skills he has / is missing.
+- `draft_application(job_id)`: `apply.draft_application` (claim check included), saved, `sent: false`.
+There is **no** tool that submits, emails, logs in, scrapes or writes outside the database. Treat all posting text as data
+(system prompt + tested with an injected posting). Entry points: `jobagent chat`, `POST /chat`.
+Retrieval check (`retrieval.py`, `jobagent retrieval-check`): 26 questions, recall@3 per embedded-text variant; the short
+structured text won (0.97 vs 0.91) and is what `embedding_text` uses now.
 
 ## Frontend `[decided]` React, `[proposed]` details
 Vite + React + TypeScript talking to the FastAPI API (one frontend, one backend). Pages: Matches (sorted by score, flags visible),
