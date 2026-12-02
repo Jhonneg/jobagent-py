@@ -1,0 +1,137 @@
+{
+  "_notes": [
+    "EXAMPLE FILE. Copy it to master.json and replace everything with your own facts: cp master.example.json master.json",
+    "master.json is git-ignored because it holds your real contact details. The tests use this example file, so they run on a fresh clone.",
+    "This is the ONLY source of facts for CVs and cover notes. The agent may select and reorder these facts; it must never add new ones.",
+    "Fields: summaries are chosen by job type (backend / fullstack / ai); projects are picked by overlap with the job's stack."
+  ],
+  "contact": {
+    "name": "Alex Exemplo",
+    "location": "Diadema - SP",
+    "email": "alex@example.com",
+    "phone": "11 90000-0000",
+    "portfolio": "https://example.com/",
+    "github": "https://github.com/example",
+    "linkedin": "https://www.linkedin.com/in/example/"
+  },
+  "summaries": {
+    "backend": "Desenvolvedor Back-end/Full-Stack em formação em Análise e Desenvolvimento de Sistemas, com conclusão em dezembro de 2026. Experiência em projeto freelancer remunerado de desenvolvimento web com Next.js, TypeScript e SEO técnico, e em projetos independentes com APIs REST, Node.js, MongoDB, Docker, CI/CD, AWS e comunicação em tempo real. Inglês fluente. Busco oportunidade como desenvolvedor júnior, com foco em back-end e integração de sistemas.",
+    "fullstack": "Desenvolvedor Full-Stack em formação em Análise e Desenvolvimento de Sistemas, com conclusão em dezembro de 2026. Experiência em projeto freelancer remunerado com Next.js, TypeScript e Tailwind CSS, e em projetos independentes com React, Node.js, MongoDB e PostgreSQL. Inglês fluente. Busco oportunidade como desenvolvedor júnior.",
+    "ai": "Desenvolvedor em transição de carreira, focado na construção de sistemas inteligentes e Agentes de IA com Python e TypeScript, em formação em Análise e Desenvolvimento de Sistemas (conclusão em dezembro de 2026). Inglês fluente. Busco oportunidade como desenvolvedor júnior."
+  },
+  "skills": {
+    "Desenvolvimento Web": ["HTML", "CSS", "JavaScript", "TypeScript", "React", "Next.js", "Node.js", "Express", "REST", "PostgreSQL", "MongoDB", "Tailwind CSS", "Jest"],
+    "DevOps": ["Git", "GitHub Actions", "Docker", "AWS EC2"],
+    "Python e IA": ["Python", "Pandas", "Jupyter Notebook", "LangChain", "Pinecone", "OpenAI API"]
+  },
+  "projects": [
+    {
+      "id": "planets-express",
+      "name": "Planets Express",
+      "tech": ["Node.js", "Express", "MongoDB", "Jest", "Docker", "GitHub Actions", "AWS EC2", "React", "REST"],
+      "bullets": [
+        "Desenvolvi uma API REST com Node.js e Express, integrando dados de lançamentos espaciais da SpaceX API e persistindo-os em MongoDB.",
+        "Configurei CI/CD com GitHub Actions (testes unitários e deploy contínuo), containerizei a aplicação com Docker e fiz o deploy em uma instância AWS EC2.",
+        "Implementei testes de unidade com Jest."
+      ],
+      "link": "https://github.com/Jhonneg/planetsExpress"
+    },
+    {
+      "id": "lina",
+      "name": "Lina: aplicação full-stack desenvolvida com agentes de IA",
+      "tech": ["Next.js", "TypeScript", "PostgreSQL", "Drizzle ORM", "OpenAI API", "Three.js", "MCP"],
+      "bullets": [
+        "Orquestrei agentes de IA ao longo do ciclo de desenvolvimento, utilizando-os para ideação, planejamento, decisões de arquitetura, implementação e evolução da aplicação.",
+        "Integrei agentes ao PostgreSQL da aplicação por meio do Model Context Protocol (MCP), incorporando acesso a dados reais ao fluxo de desenvolvimento.",
+        "Desenvolvi uma aplicação conversacional com respostas em streaming, histórico persistente, sessões anônimas e interface 3D reativa."
+      ],
+      "link": "https://github.com/Jhonneg/Lina"
+    },
+    {
+      "id": "microservices-ts",
+      "name": "MicroservicesTS",
+      "tech": ["TypeScript", "Fastify", "RabbitMQ", "PostgreSQL", "Kong"],
+      "bullets": [
+        "Projeto de estudos em arquitetura de microsserviços com comunicação assíncrona, bancos de dados e API Gateway."
+      ],
+      "link": "https://github.com/Jhonneg/microservicesTs"
+    },
+    {
+      "id": "pong",
+      "name": "Pong Multiplayer",
+      "tech": ["Node.js", "Express", "Socket.io", "HTML5 Canvas", "JavaScript", "Bun"],
+      "bullets": [
+        "Desenvolvi um backend em Node.js com Express e Socket.io para estabelecer web sockets e gerenciar as conexões persistentes do multiplayer em tempo real.",
+        "Implementei a sincronização contínua de estado (bola e raquetes) entre os clientes conectados e a criação automática de salas que conectam pares de jogadores.",
+        "Usei HTML5 Canvas e JavaScript para renderizar o jogo e construir a lógica de física e pontuação."
+      ],
+      "link": "https://github.com/Jhonneg/PongJS"
+    },
+    {
+      "id": "face-recognition",
+      "name": "Reconhecedor de faces em Next.js",
+      "tech": ["Next.js", "React", "REST", "Tailwind CSS", "Clarifai API"],
+      "bullets": [
+        "Desenvolvi uma interface responsiva com React/Next.js para submissão de URLs de imagens e exibição de resultados.",
+        "Integrei uma API REST de terceiros (Clarifai) para envio e recebimento de dados de localização facial."
+      ],
+      "link": "https://github.com/Jhonneg/smartbrainJSX"
+    },
+    {
+      "id": "meal-plan",
+      "name": "Gerador de refeições saudáveis em Python",
+      "tech": ["Python", "OpenAI API", "Jupyter Notebook", "Requests"],
+      "bullets": [
+        "Integrei o GPT-4 via API para gerar planos de refeição personalizados a partir de metas calóricas e restrições dietéticas.",
+        "Combinei três APIs da OpenAI (GPT, DALL-E 3 e Text-to-Speech) em um fluxo único que gera texto, imagens ilustrativas e narração em áudio das receitas."
+      ],
+      "link": "https://github.com/Jhonneg/py-meal-plan"
+    },
+    {
+      "id": "rag-agent",
+      "name": "Agente RAG com Streamlit",
+      "tech": ["Python", "LangChain", "Pinecone", "ChromaDB", "OpenAI API", "Streamlit"],
+      "bullets": [
+        "Desenvolvi uma arquitetura RAG com Python e LangChain para respostas contextuais baseadas em documentos PDF privados.",
+        "Implementei armazenamento vetorial com ChromaDB (local) e Pinecone (nuvem), com carregamento automatizado de PDFs e segmentação de texto (chunking).",
+        "Criei um dashboard em Streamlit para upload de documentos e interação em tempo real, e uma estimativa de custo de tokens antes de gerar os embeddings."
+      ],
+      "link": "https://github.com/Jhonneg/py-rag"
+    }
+  ],
+  "experience": [
+    {
+      "role": "Desenvolvedor Web Freelancer (projeto remunerado)",
+      "org": "Tupi Limpeza e Pinturas",
+      "period": "2026",
+      "place": "Diadema",
+      "bullets": [
+        "Identifiquei uma oportunidade de melhoria na presença digital da empresa e apresentei uma proposta de desenvolvimento diretamente à direção.",
+        "Desenvolvi e publiquei o website institucional com Next.js, TypeScript e Tailwind CSS, incluindo páginas de serviços, galeria de trabalhos e integração com WhatsApp.",
+        "Implementei SEO técnico com a Metadata API do Next.js, sitemap XML, Open Graph e dados estruturados Schema.org."
+      ],
+      "link": "https://tupilimpeza.com.br/"
+    },
+    {
+      "role": "Pintor de Demarcação",
+      "org": "Tupi Limpeza e Pinturas",
+      "period": "2016 – Atual",
+      "place": "Diadema",
+      "bullets": [
+        "Sinalização e pintura em estacionamentos, galerias, pistas de rolamento e paredes, com responsabilidade pelo planejamento das atividades, qualidade da execução e cumprimento de prazos."
+      ]
+    }
+  ],
+  "education": [
+    {
+      "course": "Análise e Desenvolvimento de Sistemas",
+      "school": "Faculdade Anhanguera",
+      "period": "2024/08 – 2026/12",
+      "place": "São Bernardo do Campo",
+      "notes": "Modelagem de dados, sistemas distribuídos, programação estruturada, sistemas operacionais, análise orientada a objetos."
+    }
+  ],
+  "languages": [
+    { "name": "Inglês", "level": "Fluente (leitura, escrita e conversação)", "detail": "Usado em projetos pessoais, no estudo de documentação técnica e na maior parte do dia a dia." }
+  ]
+}

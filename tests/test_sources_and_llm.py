@@ -55,6 +55,15 @@ def test_llm_mock_returns_none_missing_key_raises_anthropic_parses_text_blocks()
     assert openai is not None
     assert openai("s", "u") == "hi"
 
+    # JSON mode only when asked for (extraction). The cover note is prose: OpenAI rejects JSON mode with
+    # HTTP 400 when no message mentions JSON, so `prepare` broke when it was always on.
+    for json_mode in (True, False):
+        http = ok_json({"choices": [{"message": {"content": "x"}}]})
+        llm = make_llm({"LLM_PROVIDER": "openai", "OPENAI_API_KEY": "k"}, http, json_mode=json_mode)
+        assert llm is not None
+        llm("s", "u")
+        assert ("response_format" in http.calls[0].body) is json_mode
+
     failing = make_llm({"ANTHROPIC_API_KEY": "k"}, FakeHttp(lambda _c: HttpResponse(429, text="slow down")))
     assert failing is not None
     with pytest.raises(RuntimeError, match="HTTP 429"):

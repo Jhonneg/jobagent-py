@@ -9,7 +9,7 @@ NOW_ARG = "2026-11-27T12:00:00Z"
 
 def base_args(tmp_path):
     return [
-        "--config", str(ROOT / "config.json"), "--master", str(ROOT / "master.json"),
+        "--config", str(ROOT / "config.json"), "--master", str(ROOT / "master.example.json"),
         "--watchlist", str(tmp_path / "none.json"), "--data", str(tmp_path / "jobs.json"),
     ]  # fmt: skip
 

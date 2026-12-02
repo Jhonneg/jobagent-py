@@ -1,0 +1,90 @@
+"""collect -> skip seen -> dev-title check -> age check -> free prefilter -> LLM extract -> evaluate -> store.
+
+The order matters for cost: free checks run before any LLM call, and `max_llm_calls_per_run` caps spend.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable
+from datetime import datetime
+
+from .dates import utcnow
+from .extract import Llm, extract
+from .filter import evaluate
+from .models import Config, Job, Posting, RunStats, Verdict
+from .prefilter import is_dev_title, prefilter
+from .repository import Repository
+
+
+def process_postings(
+    postings: Iterable[Posting],
+    *,
+    config: Config,
+    repo: Repository,
+    llm: Llm | None,
+    now: datetime | None = None,
+    log: Callable[[str], None] = lambda _msg: None,
+) -> RunStats:
+    now = now or utcnow()
+    stats = RunStats()
+    llm_calls = 0
+
+    for raw in postings:
+        if repo.has(raw.id):
+            stats.seen += 1
+            continue
+
+        # Some boards give no publish date: treat the first time we see the job as its date.
+        posting = raw.model_copy(update={"posted_at": raw.posted_at or now})
+        assert posting.posted_at is not None
+        if not is_dev_title(posting.title):
+            stats.not_dev += 1  # silent: whole company boards are mostly non-dev jobs
+            continue
+
+        if (now - posting.posted_at).total_seconds() / 86_400 > config.max_age_days:
+            stats.too_old += 1
+            continue
+
+        stats.new += 1
+        base = {
+            "id": posting.id,
+            "source": posting.source,
+            "url": posting.url,
+            "title": posting.title,
+            "company": posting.company,
+            "labels": posting.labels,
+            "posted_at": posting.posted_at,
+            "snippet": posting.body[:400],
+            "body": posting.body[:3000],
+            "first_seen": now,
+            "state": "new",
+        }
+
+        early = prefilter(posting)
+        if early:
+            verdict = Verdict(status="reject", reasons=[early], score=0)
+            repo.put(Job(**base, extracted=None, verdict=verdict))
+            stats.prefiltered += 1
+            stats.rejected += 1
+            continue
+
+        if llm_calls >= config.max_llm_calls_per_run:
+            stats.capped += 1  # picked up on the next run
+            continue
+        llm_calls += 1
+        try:
+            extraction = extract(posting, llm)
+            verdict = evaluate(posting, extraction, config, now)
+        except Exception as err:  # noqa: BLE001 - one bad posting must not stop the run
+            stats.errors += 1  # not stored, so it is retried next run
+            log(f"extract failed for {posting.id}: {err}")
+            continue
+        repo.put(Job(**base, extracted=extraction, verdict=verdict))
+        stats.extracted += 1
+        if verdict.status == "pass":
+            stats.passed += 1
+        else:
+            stats.rejected += 1
+
+    repo.last_run = now
+    return stats

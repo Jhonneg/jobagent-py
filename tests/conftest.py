@@ -12,4 +12,4 @@ def config() -> Config:
 
 @pytest.fixture(scope="session")
 def master() -> Master:
-    return load_master(ROOT / "master.json")
+    return load_master(ROOT / "master.example.json")

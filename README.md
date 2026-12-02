@@ -21,6 +21,7 @@ FastAPI, a LangChain agent with tools, a React dashboard, and Docker/CI.
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 cp .env.example .env            # add a key, or set LLM_PROVIDER=mock to stay offline
+cp master.example.json master.json   # then replace it with your own facts
 
 pytest                          # 34 tests, no network needed
 python -m jobagent run --fixture tests/fixtures/issues.json --now 2026-11-27T12:00:00Z   # offline demo
@@ -42,7 +43,7 @@ extraction fails is not stored, so the next run retries it.
 ## Layout
 
 ```
-config.json  watchlist.json  master.json  .env.example
+config.json  watchlist.json  master.example.json  .env.example
 src/jobagent/
   models.py      Pydantic models for every file and record
   text.py        norm, stack aliases, HTML helpers
@@ -66,7 +67,8 @@ tests/           pytest, fixtures, fake HTTP (no network in tests)
 - Greenhouse and Ashby dates mean "last updated", not "first posted". The same job in two sources is not de-duplicated.
 - The CV is Portuguese only.
 
-## Before you publish this repo
+## Private files
 
-`master.json` holds your real contact details. Keep it out of a public repository (add it to `.gitignore` and
-commit a `master.example.json` instead), and update the tests' fixtures if you do.
+`master.json` (your real facts and contact details), `.env` (API keys) and `data/` (stored jobs and drafted
+applications) are git-ignored. The repo ships `master.example.json` with made-up contact details, and the tests
+use that file, so they pass on a fresh clone.
