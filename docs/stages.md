@@ -13,6 +13,7 @@ Open questions marked **(ask)** should be asked in Claude Code at the start of t
 Ported from the JavaScript v0 with identical behaviour on the fixture. 34 tests. CLI: `run`, `list`, `prepare`, `probe`.
 Known gap: live GitHub / Greenhouse / Lever / Ashby calls were never run against the real services (the sandbox had no network).
 First thing to do on his machine: run `python -m jobagent run` for real, fix whatever breaks, and add a test for each fix.
+**Done 2026-12-02 (mock LLM):** GitHub, Greenhouse and Ashby verified live; the hyphenated "Full-stack" title bug fixed with a test. Lever verified live too. Still to verify: one run with a real LLM key.
 
 ---
 ## Stage 2: PostgreSQL + pgvector, embeddings, first analysis

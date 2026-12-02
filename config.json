@@ -1,7 +1,8 @@
 {
   "sources": [
     { "type": "github-issues", "repo": "backend-br/vagas", "labels": [] },
-    { "type": "github-issues", "repo": "frontendbr/vagas", "labels": [] }
+    { "type": "github-issues", "repo": "frontendbr/vagas", "labels": [] },
+    { "type": "github-issues", "repo": "react-brasil/vagas", "labels": [] }
   ],
   "maxPages": 3,
   "maxAgeDays": 30,

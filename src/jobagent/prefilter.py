@@ -66,7 +66,7 @@ def title_tag(title: str) -> TitleTag:
 
 
 _DEV_TITLE = re.compile(
-    r"(desenvolv|developer|programador|engenheir[oa] de software|software engineer|full ?stack"
+    r"(desenvolv|developer|programador|engenheir[oa] de software|software engineer|full ?-?stack"
     r"|back ?-?end|front ?-?end|\bdev\b|analista de sistemas|\bsistemas\b|\bsoftware\b)"
 )
 _SENIOR_TITLE = re.compile(
@@ -76,9 +76,18 @@ _SENIOR_TITLE = re.compile(
 _JUNIOR_TITLE = re.compile(r"\b(junior|jr|estagio|estagiario|trainee|intern|internship)\b")
 
 
+# Trainee programs often name only the area ("Trainee de Tecnologia", "Tech Trainee"), not the role.
+# A bare "trainee" is not enough: "Trainee Comercial" is a sales program.
+_TRAINEE = re.compile(r"\btrainee\b")
+_TECH_AREA = re.compile(r"\b(tecnologia|technology|tech|ti|it|dados|data|ia|ai|engenharia de software)\b")
+
+
 def is_dev_title(title: str) -> bool:
     """Company boards list every job; titles that are clearly not software roles are skipped."""
-    return bool(_DEV_TITLE.search(norm(title)))
+    t = norm(title)
+    if _DEV_TITLE.search(t):
+        return True
+    return bool(_TRAINEE.search(t) and _TECH_AREA.search(t))
 
 
 def is_senior_title(title: str) -> bool:

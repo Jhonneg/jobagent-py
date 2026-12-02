@@ -1,12 +1,39 @@
 {
-  "_howto": "Add companies you'd want to work for. Find the platform and slug with: node src/probe.js <slug>. Entries look like { \"name\": \"Acme\", \"platform\": \"greenhouse\", \"slug\": \"acme\" } with platform = greenhouse | lever | ashby. This file ships EMPTY on purpose: I didn't want to guess company slugs.",
-  "companies": [],
+  "_howto": "Company career pages to read on every run (all their open jobs; the filters keep only roles that fit you). Filled 2026-12-02 by probing ~130 Brazilian tech companies and keeping the boards with jobs in Brazil. Add more with: jobagent probe <slug>. Entries: { \"name\": \"Acme\", \"platform\": \"greenhouse\", \"slug\": \"acme\" }, platform = greenhouse | lever | ashby.",
+  "companies": [
+    { "name": "BTG Pactual", "platform": "greenhouse", "slug": "btgpactual" },
+    { "name": "Stone", "platform": "greenhouse", "slug": "stone" },
+    { "name": "C6 Bank", "platform": "greenhouse", "slug": "c6bank" },
+    { "name": "CI&T", "platform": "lever", "slug": "ciandt" },
+    { "name": "Banco Inter", "platform": "greenhouse", "slug": "inter" },
+    { "name": "XP Inc.", "platform": "greenhouse", "slug": "xpinc" },
+    { "name": "QuintoAndar", "platform": "greenhouse", "slug": "quintoandar" },
+    { "name": "Wellhub (Gympass)", "platform": "greenhouse", "slug": "gympass" },
+    { "name": "Nubank", "platform": "ashby", "slug": "nubank" },
+    { "name": "EBANX", "platform": "greenhouse", "slug": "ebanx" },
+    { "name": "Jusbrasil", "platform": "greenhouse", "slug": "jusbrasil" },
+    { "name": "VTEX", "platform": "greenhouse", "slug": "vtex" },
+    { "name": "Getnet", "platform": "greenhouse", "slug": "getnet" },
+    { "name": "Flash", "platform": "lever", "slug": "flashapp" },
+    { "name": "Wildlife Studios", "platform": "greenhouse", "slug": "wildlifestudios" },
+    { "name": "Neon", "platform": "lever", "slug": "neon" },
+    { "name": "Swile", "platform": "lever", "slug": "swile" }
+  ],
   "gupy": {
-    "_note": "EXPERIMENTAL and unofficial. Keep enabled=false until you have run `node src/probe.js --gupy` and read Gupy's terms of use.",
+    "_note": "Keep enabled=false. Gupy's candidate terms (section 10) forbid aggregating or copying job opportunities from the platform; checked 2026-12-02, see docs/context.md.",
     "enabled": false,
-    "terms": ["desenvolvedor júnior", "desenvolvedor full stack"],
+    "terms": [
+      "desenvolvedor júnior",
+      "desenvolvedor full stack"
+    ],
     "state": "São Paulo",
-    "cities": ["Diadema", "São Bernardo do Campo", "Santo André", "São Caetano do Sul", "São Paulo"],
+    "cities": [
+      "Diadema",
+      "São Bernardo do Campo",
+      "Santo André",
+      "São Caetano do Sul",
+      "São Paulo"
+    ],
     "maxPages": 2
   }
 }
