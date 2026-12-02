@@ -21,6 +21,10 @@ def test_strip_html_decodes_escaped_html_and_drops_tags():
 def test_label_hints_and_title_tags():
     assert label_hints(["Híbrido", "Júnior"]).mode == "hybrid"
     assert label_hints(["Sênior"]).has_senior is True
+    # react-brasil/vagas puts emojis in front of its labels
+    emoji = label_hints(["🏢 Remoto", "🧑 Júnior", "⚖️ PJ"])
+    assert (emoji.mode, emoji.has_junior) == ("remote", True)
+    assert label_hints(["👴 Senior"]).has_senior is True
     tag = title_tag("[Híbrido / São Paulo, Brasil] Dev")
     assert (tag.mode, tag.city_candidates) == ("hybrid", ["São Paulo"])
     assert title_tag("[Joinville/SC] Dev").city_candidates == ["Joinville"]
