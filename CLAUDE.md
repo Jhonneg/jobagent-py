@@ -27,18 +27,21 @@ magic, and say why when you choose a pattern.
 5. Don't send his contact details to the LLM (`build_cover_prompt` is tested for this).
 6. `master.json` holds his real contact details and is git-ignored. Tests use `master.example.json` (same facts, fake contact details); keep the two in step when the facts change.
 
-## Current state: stage 2 done (2026-12-02)
+## Current state: stage 3 done (2026-12-02)
 Stage 1: ported from a working JavaScript v0 with identical behaviour; Pydantic v2, stdlib `urllib` behind an injectable
 `HttpClient`, argparse CLI. Stage 2: PostgreSQL 17 + pgvector in Docker Compose (127.0.0.1:5433), SQLAlchemy 2.0 tables in
 `db.py`, one Alembic migration, `PostgresRepository` (chosen when `DATABASE_URL` is set, otherwise the JSON file),
 `import-json`, `reevaluate` (no LLM), `embed` (OpenAI `text-embedding-3-small`, skips unchanged text), `search`
 (cosine distance, exact scan), `analyze` (pandas, `analytics.py`) and `notebooks/market_analysis.ipynb` (saved without outputs).
-His real data (183 jobs, 46 extracted, 13 matches) was imported and embedded (US$0.0007). See the README for commands and layout.
+His real data (183 jobs, 46 extracted, 13 matches) was imported and embedded (US$0.0007).
+Stage 3: FastAPI in `api.py` (`create_app(ApiDeps)`; deps injected so tests use fakes) with `/health`, `/jobs` (filters,
+paging), `/jobs/{id}`, `PATCH /jobs/{id}/state`, `POST /jobs/{id}/prepare`, `/jobs/{id}/cv`, `/search`, `/stats/*`;
+`jobagent serve` binds 127.0.0.1:8000. Verified against his real Postgres data. See the README for commands and layout.
 
 Checks, all green at hand-off. Run them before and after every change:
 ```
-pytest            # 57 pass offline, 7 Postgres tests skipped
-TEST_DATABASE_URL=postgresql+psycopg://jobagent:jobagent@localhost:5433/jobagent_test pytest   # all 64 (db container up)
+pytest            # 72 pass offline, 8 Postgres tests skipped
+TEST_DATABASE_URL=postgresql+psycopg://jobagent:jobagent@localhost:5433/jobagent_test pytest   # all 80 (db container up)
 ruff check . && ruff format --check .
 mypy src          # strict
 ```
@@ -51,8 +54,7 @@ mypy src          # strict
 - **Hosting:** local Docker Compose only. He does not want to risk AWS costs; maybe later. A public demo, if any, uses sample data and the mock LLM, never his real profile or keys.
 - **Cost guards:** `maxLlmCallsPerRun`, cache extraction results, cheap model for extraction, a monthly spend limit on the provider account.
 
-## Remaining stages (summary; the detailed plan lives in `docs/stages.md`; stages 1 and 2 are DONE)
-3. **FastAPI**: list/filter jobs, change state (new/saved/dismissed), prepare application, render CV, semantic search over postings. OpenAPI docs. Replaces the v0 web page. Runs stay CLI/cron only (no `POST /runs`); no `applied` state for now (he said).
+## Remaining stages (summary; the detailed plan lives in `docs/stages.md`; stages 1 to 3 are DONE)
 4. **LangChain agent** with tools: `search_postings`, `market_stats` (fixed safe queries, no free-form SQL), `score_match`, `draft_application`. Keep the claim check on every draft. Add a small retrieval check (20-30 hand-written questions, recall@3) and report it in the README.
 5. **React dashboard**: Matches / Saved / Rejected (with reasons) / Dismissed, stats page, chat panel, approval queue, CV preview.
 6. **Ship it**: Dockerfiles, full compose, GitHub Actions CI (ruff, mypy, pytest, compose smoke test), README with architecture diagram and screenshots, optional PDF/DOCX CV output.
@@ -74,7 +76,10 @@ do this without being asked:
 - Greenhouse dates mean "last updated", not first posted (`list` labels them "updated").
 - Semantic search quality is mediocre on 46 jobs: the embedded text includes up to 3000 chars of body, so company boilerplate dilutes it. Stage 4's retrieval check should compare embedding-text variants (e.g. title + stack + requirements only).
 - Most extracted jobs are in São Paulo city, rated ~75 min in the commute table (a guess): that one number decides most verdicts. Ask him to measure real commutes, then `jobagent reevaluate`.
-- `source_runs` (per-source fetch log) was not built in stage 2; a `runs` table stores only when each run finished. Add per-source rows with `POST /runs` in stage 3 if the dashboard needs them.
+- `source_runs` (per-source fetch log) was not built; runs stay CLI-only (he said), and `/health` reports `last_run`.
+- API job ids contain "/" and "#": routes use `{job_id:path}` and clients must send "#" as %23. Specific routes (`/cv`, `/state`, `/prepare`) are declared before `GET /jobs/{job_id:path}` on purpose.
+- With `from __future__ import annotations`, FastAPI dependency aliases (`Deps`) must be module-level, or FastAPI cannot resolve them and treats the parameter as a query string (every request 422s).
+- The API has no authentication; it binds 127.0.0.1 only. Add auth before any network exposure (stage 6 public demo).
 - CV is Portuguese only. The same job from two sources is not de-duplicated. The "degree (you finish Dec 2026)" flag text is hard-coded.
 - `pip install -e ".[dev]"` works (tested 2026-12-02, Python 3.13) and gives the `jobagent` command.
 

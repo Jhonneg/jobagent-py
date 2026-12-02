@@ -1,9 +1,9 @@
 # Architecture
 
-**Status legend:** `[built]` exists and is tested (stages 1-2). `[decided]` agreed with Jhonne. `[proposed]` is Claude's
+**Status legend:** `[built]` exists and is tested (stages 1-3). `[decided]` agreed with Jhonne. `[proposed]` is Claude's
 design, to be confirmed with him when the stage starts. Do not treat `[proposed]` items as requirements.
 
-## Data flow `[built]` for steps 1-8, `[proposed]` for 9
+## Data flow `[built]` for steps 1-9 (dashboard and agent still to come)
 ```
 sources (GitHub issues, Greenhouse/Lever/Ashby, optional Gupy)
    -> 1 collect (Posting)            sources/*.py, injected HttpClient
@@ -14,7 +14,7 @@ sources (GitHub issues, Greenhouse/Lever/Ashby, optional Gupy)
    -> 6 evaluate -> Verdict          filter.evaluate (hard rejects, flags, score 0-100)
    -> 7 store Job                    Repository: JSON file, or Postgres when DATABASE_URL is set
    -> 8 embed posting text           `jobagent embed`: OpenAI text-embedding-3-small into pgvector
-   -> 9 serve: CLI, API, dashboard, agent   (stages 3-5)
+   -> 9 serve: CLI, HTTP API (`jobagent serve`), later the dashboard and agent (stages 4-5)
 prepare (on demand): apply.select_for_job -> render_cv_html + cover note -> check_claims -> Application
 ```
 A posting whose extraction fails is **not stored**, so the next run retries it. Free checks always run before any LLM call.
@@ -56,17 +56,20 @@ postings per week), unit-tested on tiny frames; `jobagent analyze` prints them; 
 One daily run through `jobagent run`: host cron calling `docker compose run --rm api jobagent run`, or APScheduler inside the
 API container. No Redis/Celery. Retries with `tenacity` inside the HTTP/LLM clients. Dedupe by job id (already in the pipeline).
 
-## API `[proposed]`, FastAPI, stage 3
-Bound to `127.0.0.1` (single user, local only), so no login in the first version. Add auth before ever exposing it.
-- `GET /jobs?status=pass|reject|all&min_score=&mode=&state=&q=&limit=&offset=`: list, best score first.
-- `GET /jobs/{id}`: job + extraction + verdict + application.
-- `PATCH /jobs/{id}/state`: `new|saved|dismissed`.
-- `POST /jobs/{id}/prepare`: draft CV + cover note (never sends); returns warnings from the claim check.
-- `GET /jobs/{id}/cv`: the CV as HTML (print to PDF in the browser).
-- `GET /search?q=`: semantic search (embed the query, filter by status/score in the same SQL query).
-- `GET /stats/skills`, `GET /stats/market`: pandas-backed aggregates (see stage 2 analysis functions).
-- `POST /runs` and `GET /runs`: trigger and list collection runs. `GET /health`.
-Generate the OpenAPI schema from Pydantic response models. Return the same `Job` shapes the CLI uses.
+## API `[built]` in stage 3, FastAPI
+`api.py`: `create_app(ApiDeps)`; `ApiDeps` carries the repository, master.json path, optional LLM, embedder and vector index.
+A module-level `Deps` dependency hands it to each endpoint, so tests build the app with in-memory fakes. Bound to `127.0.0.1`
+(single user, local only), so no login in this version. Add auth before ever exposing it.
+- `GET /health`: storage (postgres/json/memory), job count, `last_run`, whether search is available.
+- `GET /jobs?status=pass|reject|all&state=&mode=&min_score=&q=&limit=&offset=`: `Page[JobSummary]`, best score first. Filtering is plain Python over `repo.all()` (fine for hundreds of jobs).
+- `GET /jobs/{id}`: the full `Job` (extraction, verdict, application). Ids contain "/" and "#": `{job_id:path}`, "#" sent as %23.
+- `PATCH /jobs/{id}/state`: `new|saved|dismissed` (no `applied` for now, he said); unknown fields are 422.
+- `POST /jobs/{id}/prepare`: `apply.draft_application`, stored on the job, never sent; returns the claim-check warnings.
+- `GET /jobs/{id}/cv`: the CV as HTML from the drafted selection (or a fresh `select_for_job`); everything escaped.
+- `GET /search?q=&status=&limit=`: embed the query, `nearest()` in pgvector, filter by status; 409 without database/embedder.
+- `GET /stats/skills`, `GET /stats/market`: the analytics.py numbers as JSON.
+- Not built (he said): `POST /runs`/`GET /runs`. Collection stays `jobagent run` from the CLI or cron.
+CORS allows only `http://localhost:5173` (the stage 5 Vite dev server). OpenAPI at `/docs`, generated from `api_models.py`.
 
 ## Agent `[proposed]`, stage 4
 A thin LangChain tool-calling layer over the deterministic pipeline. LangChain's agent APIs change often: check the current
