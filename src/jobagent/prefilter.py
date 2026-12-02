@@ -20,8 +20,13 @@ class LabelHints:
     mode: Mode | None
 
 
+def norm_label(label: str) -> str:
+    """'👴 Senior' -> 'senior': some repos (react-brasil/vagas) put emojis or symbols in front of labels."""
+    return re.sub(r"^[^a-z0-9]+", "", norm(label))
+
+
 def label_hints(labels: list[str]) -> LabelHints:
-    normalised = {norm(label) for label in labels}
+    normalised = {norm_label(label) for label in labels}
     mode: Mode | None = None
     if "remoto" in normalised:
         mode = "remote"

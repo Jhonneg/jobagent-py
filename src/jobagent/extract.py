@@ -13,7 +13,7 @@ from collections.abc import Callable, Mapping
 from typing import Any
 
 from .models import Extraction, Posting
-from .prefilter import label_hints, title_tag
+from .prefilter import label_hints, norm_label, title_tag
 from .text import norm, norm_stack
 
 # An LLM is just "system prompt + user prompt -> text". None means "work offline" (heuristic below).
@@ -146,7 +146,7 @@ def heuristic_extract(posting: Posting) -> Extraction:
     text_for_stack = re.sub(r"node js|nodejs", "node.js", text).replace("nextjs", "next.js")
     stack = [k for k, rx in _KNOWN_STACK_RES if rx.search(text_for_stack)]
     years = re.search(r"(\d+)\s*\+?\s*(anos?|years?)", text)
-    labels = [norm(label) for label in posting.labels]
+    labels = [norm_label(label) for label in posting.labels]
     if hints.has_senior:
         seniority = "senior"
     elif hints.has_junior:
