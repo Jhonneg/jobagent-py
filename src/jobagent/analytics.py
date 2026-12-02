@@ -1,0 +1,116 @@
+"""Market analysis with pandas: what do the postings we collected say about the junior market?
+
+`jobs_frame` turns stored jobs into a DataFrame (one row per job). Every other function answers one question
+from that frame and is a pure function, so each can be unit-tested on a tiny hand-made frame.
+
+A note on the sample: these are developer postings from our sources that were fresh when collected.
+Postings rejected by the free checks (mostly senior titles/labels) have no extraction, so stack and work mode
+are only known for the rest. Each function says which rows it uses.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+
+import pandas as pd
+
+from .models import Job
+
+JUNIOR_LEVELS = ("junior", "intern")
+
+
+def jobs_frame(jobs: Iterable[Job]) -> pd.DataFrame:
+    rows = []
+    for j in jobs:
+        ex = j.extracted
+        rows.append(
+            {
+                "id": j.id,
+                "source": j.source,
+                "company": (ex.company if ex else None) or j.company,
+                "title": j.title,
+                "posted_at": j.posted_at,
+                "status": j.verdict.status,
+                "score": j.verdict.score,
+                "commute": j.verdict.commute,
+                "extracted": ex is not None,
+                "mode": ex.mode if ex else None,
+                "city": ex.city if ex else None,
+                "seniority": ex.seniority if ex else None,
+                "years_required": ex.years_required if ex else None,
+                "stack": list(ex.stack) if ex else [],
+            }
+        )
+    columns = ["id", "source", "company", "title", "posted_at", "status", "score", "commute",
+               "extracted", "mode", "city", "seniority", "years_required", "stack"]  # fmt: skip
+    df = pd.DataFrame(rows, columns=columns)
+    df["posted_at"] = pd.to_datetime(df["posted_at"], utc=True)
+    return df
+
+
+def top_skills(df: pd.DataFrame, n: int = 15) -> pd.Series:
+    """How many extracted postings ask for each technology, most common first."""
+    stacks = df[df["extracted"]]["stack"].explode().dropna()
+    return stacks.value_counts().head(n)
+
+
+def mode_share(df: pd.DataFrame) -> pd.Series:
+    """Share of remote / hybrid / onsite / unknown among extracted postings (sums to 1)."""
+    return df[df["extracted"]]["mode"].value_counts(normalize=True)
+
+
+def junior_share(df: pd.DataFrame) -> float:
+    """Share of ALL stored developer postings that are junior or internship level.
+
+    Postings rejected by the free checks count as not junior (they were rejected for senior titles/labels).
+    """
+    if df.empty:
+        return 0.0
+    return float(df["seniority"].isin(JUNIOR_LEVELS).mean())
+
+
+def commute_bands(df: pd.DataFrame) -> pd.Series:
+    """Where the extracted postings are, from your home: remote, by commute time, or unknown."""
+    ex = df[df["extracted"]]
+
+    def band(row: pd.Series) -> str:
+        if row["mode"] == "remote":
+            return "remote"
+        if pd.isna(row["commute"]):
+            return "city not in commute table" if row["city"] else "location unknown"
+        minutes = int(row["commute"])
+        return "<= 30 min" if minutes <= 30 else "31-60 min" if minutes <= 60 else "> 60 min"
+
+    order = ["remote", "<= 30 min", "31-60 min", "> 60 min", "city not in commute table", "location unknown"]
+    counts = ex.apply(band, axis=1).value_counts() if not ex.empty else pd.Series(dtype="int64")
+    return counts.reindex(order, fill_value=0)
+
+
+def postings_per_week(df: pd.DataFrame) -> pd.Series:
+    """How many stored postings were published each week (weeks start on Monday)."""
+    days = df["posted_at"].dt.tz_convert(None).dt.normalize()
+    monday: pd.Series = days - pd.to_timedelta(days.dt.day_of_week, unit="D")
+    return monday.value_counts().sort_index()
+
+
+def summary(df: pd.DataFrame) -> str:
+    """The text `jobagent analyze` prints."""
+    extracted = int(df["extracted"].sum())
+    lines = [
+        f"{len(df)} developer postings stored, {extracted} read by the LLM, "
+        f"{int((df['status'] == 'pass').sum())} match your rules.",
+        f"Junior or internship level: {junior_share(df):.0%} of all stored postings.",
+        "",
+        "Most requested technologies (postings read by the LLM):",
+        *(f"  {skill:<22} {count}" for skill, count in top_skills(df).items()),
+        "",
+        "Work mode (postings read by the LLM):",
+        *(f"  {mode:<22} {share:.0%}" for mode, share in mode_share(df).items()),
+        "",
+        "Distance from home (postings read by the LLM):",
+        *(f"  {band:<26} {count}" for band, count in commute_bands(df).items()),
+        "",
+        "Postings per week (by publish date):",
+        *(f"  {week:%Y-%m-%d}  {count}" for week, count in postings_per_week(df).tail(8).items()),
+    ]
+    return "\n".join(lines)

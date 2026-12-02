@@ -1,9 +1,9 @@
 # Architecture
 
-**Status legend:** `[built]` exists in stage 1 and is tested. `[decided]` agreed with Jhonne. `[proposed]` is Claude's
+**Status legend:** `[built]` exists and is tested (stages 1-2). `[decided]` agreed with Jhonne. `[proposed]` is Claude's
 design, to be confirmed with him when the stage starts. Do not treat `[proposed]` items as requirements.
 
-## Data flow `[built]` for steps 1-6, `[proposed]` for 7-9
+## Data flow `[built]` for steps 1-8, `[proposed]` for 9
 ```
 sources (GitHub issues, Greenhouse/Lever/Ashby, optional Gupy)
    -> 1 collect (Posting)            sources/*.py, injected HttpClient
@@ -12,8 +12,8 @@ sources (GitHub issues, Greenhouse/Lever/Ashby, optional Gupy)
    -> 4 free prefilter               prefilter.prefilter (stale / senior labels, senior titles)
    -> 5 LLM extraction -> Extraction extract.py (parse, coerce, validate), capped by maxLlmCallsPerRun
    -> 6 evaluate -> Verdict          filter.evaluate (hard rejects, flags, score 0-100)
-   -> 7 store Job                    Repository (JSON file now, Postgres in stage 2)
-   -> 8 embed posting text           OpenAI embeddings into pgvector (stage 2)
+   -> 7 store Job                    Repository: JSON file, or Postgres when DATABASE_URL is set
+   -> 8 embed posting text           `jobagent embed`: OpenAI text-embedding-3-small into pgvector
    -> 9 serve: CLI, API, dashboard, agent   (stages 3-5)
 prepare (on demand): apply.select_for_job -> render_cv_html + cover note -> check_claims -> Application
 ```
@@ -28,23 +28,29 @@ the LLM, HTTP client, repository and clock are injected. Tests use fakes and fix
 Files Jhonne edits by hand: `config.json` (rules, commute table, caps), `watchlist.json` (company boards, Gupy),
 `master.json` (his facts), `.env` (keys). They use camelCase keys and are validated at load time.
 
-## Database `[proposed]`, confirm in stage 2
-Keep the Pydantic models as the domain types; add separate SQLAlchemy 2.0 models and let `PostgresRepository` convert.
-Tables (names and columns are a starting point):
+## Database `[built]` in stage 2
+Pydantic models stay the domain types; `db.py` holds separate SQLAlchemy 2.0 tables and `pg_repository.py` converts.
+`Repository` (has/get/put/all/save, last_run) is the seam: the pipeline never imports SQLAlchemy; the CLI picks Postgres
+when `DATABASE_URL` is set. Every `put` commits at once, so Ctrl+C never loses paid extractions.
 - `jobs`: `id` text PK (e.g. `github:backend-br/vagas#123`), `source`, `url`, `title`, `company`, `labels` text[], `posted_at`, `first_seen`, `snippet`, `body`, `state` (`new|saved|dismissed`).
-- `extractions`: `job_id` PK/FK, one column per `Extraction` field, `model`, `extracted_at`. Rows exist only for jobs that reached the LLM.
-- `verdicts`: `job_id` PK/FK, `status`, `reasons` jsonb, `flags` jsonb, `score`, `commute`, `overlap` jsonb, `evaluated_at` (re-evaluating after a config change must be possible without new LLM calls).
-- `job_embeddings`: `job_id` PK/FK, `model`, `embedding` vector(1536) for `text-embedding-3-small` (check the model's current dimension before creating the column), `text_hash` so unchanged text is never re-embedded.
-- `applications`: `job_id` FK, `generated_at`, `lang`, `used_llm`, `cover`, `selection` jsonb, `warnings` jsonb.
-- `source_runs`: `id`, `source`, `started_at`, `finished_at`, `fetched`, `error`, for the dashboard and for debugging flaky sources.
+- `extractions`: `job_id` PK/FK, one column per `Extraction` field (`stack` is text[]). Rows exist only for jobs that reached the LLM. (Not built: `model`, `extracted_at`.)
+- `verdicts`: `job_id` PK/FK, `status`, `reasons`/`flags`/`overlap` jsonb, `score`, `commute`. `jobagent reevaluate` rewrites them from stored extractions with zero LLM calls. (Not built: `evaluated_at`.)
+- `applications`: `job_id` PK/FK (the latest draft per job), `generated_at`, `lang`, `used_llm`, `cover`, `selection` jsonb, `warnings` jsonb.
+- `job_embeddings`: `job_id` PK/FK, `model`, `text_hash` (sha256, so unchanged text is never re-embedded), `embedding` vector(1536), `embedded_at`.
+- `runs`: `id`, `finished_at` (gives `last_run`). The proposed per-source `source_runs` was not built; add it with `POST /runs` in stage 3 if needed.
 - Optional later: `llm_calls` (provider, model, tokens, estimated cost) to show cost guards on the dashboard.
 
-Embedding text: title, company, extracted stack and the first ~3000 characters of the body. Embed only postings that reached
-extraction (skip prefiltered ones), and embed in batches. Vector search uses cosine distance; at a few thousand rows an exact
-scan is fine, so no ANN index is needed at first.
+Embedding text: title, company, extracted stack and the first 3000 characters of the body; only jobs that reached extraction;
+batches of 100. Search: cosine distance, exact scan (no ANN index at this size). Measured 2026-12-02: 46 jobs, 32,887 tokens, US$0.0007.
+Quality is mediocre (body boilerplate dilutes the vector); stage 4's retrieval check should compare embedding-text variants.
 
-`Repository` stays the seam: the pipeline and CLI must not import SQLAlchemy. The same contract tests should run against
-the in-memory, JSON and Postgres implementations. Mark Postgres tests with a pytest marker (e.g. `integration`) that needs `docker compose up db`.
+Migrations: Alembic in `migrations/`, URL from `DATABASE_URL`. The first migration enables the `vector` extension. Tests:
+`tests/test_repository_contract.py` runs the same checks against in-memory, JSON and Postgres; Postgres tests are marked
+`integration` and use `TEST_DATABASE_URL` (a `*_test` database the container creates), otherwise they are skipped.
+
+## Analysis `[built]` in stage 2
+`analytics.py`: pure pandas functions over `jobs_frame(jobs)` (top skills, work-mode share, junior share, commute bands,
+postings per week), unit-tested on tiny frames; `jobagent analyze` prints them; `notebooks/market_analysis.ipynb` charts them.
 
 ## Scheduling `[decided]` simple
 One daily run through `jobagent run`: host cron calling `docker compose run --rm api jobagent run`, or APScheduler inside the
@@ -83,7 +89,7 @@ A plain charting library is enough. Escape everything that comes from postings; 
 
 ## Docker Compose `[decided]` local
 Services: `db` (a pgvector-enabled Postgres image such as `pgvector/pgvector`), `api` (FastAPI + the CLI), `web` (React build served by a
-small static server), optional `scheduler`. Data and the Postgres volume are git-ignored. Secrets come from `.env`.
+small static server), optional `scheduler`. Data and the Postgres volume are git-ignored. `[built]` stage 2: `db` only (pgvector/pgvector:pg17, 127.0.0.1:5433). Secrets come from `.env`.
 
 ## Security and privacy `[decided]` unless noted
 - Never send contact details to the LLM (`build_cover_prompt` is tested for this). Treat posting text and LLM output as untrusted.

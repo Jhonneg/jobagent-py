@@ -7,10 +7,24 @@ name = "jobagent"
 version = "0.1.0"
 description = "Collects junior dev postings, extracts requirements with an LLM, filters them by your rules and prepares (never sends) applications."
 requires-python = ">=3.11"
-dependencies = ["pydantic>=2.6"]
+dependencies = [
+    "pydantic>=2.6",
+    "sqlalchemy>=2.0",      # database tables and queries (stage 2)
+    "alembic>=1.13",        # versioned schema migrations
+    "psycopg[binary]>=3.1", # PostgreSQL driver
+    "pgvector>=0.3",        # vector column type for embeddings
+    "pandas>=2.2",          # market analysis
+    "fastapi>=0.115",       # the HTTP API (stage 3)
+    "uvicorn>=0.30",        # the server that runs the API
+]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff", "mypy"]
+dev = [
+    "pytest>=8", "ruff", "mypy",
+    "httpx",                # FastAPI's TestClient needs it
+    "pandas-stubs",         # types for pandas, so mypy --strict can check analytics.py
+    "jupyter", "matplotlib", # the analysis notebook only; the app never imports them
+]
 
 [project.scripts]
 jobagent = "jobagent.cli:main"
@@ -21,6 +35,7 @@ packages = ["src/jobagent"]
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
+markers = ["integration: needs the Postgres container (TEST_DATABASE_URL); skipped otherwise"]
 
 [tool.ruff]
 line-length = 110

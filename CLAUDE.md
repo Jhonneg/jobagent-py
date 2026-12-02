@@ -27,14 +27,18 @@ magic, and say why when you choose a pattern.
 5. Don't send his contact details to the LLM (`build_cover_prompt` is tested for this).
 6. `master.json` holds his real contact details and is git-ignored. Tests use `master.example.json` (same facts, fake contact details); keep the two in step when the facts change.
 
-## Current state: stage 1 done
-Ported from a working JavaScript v0 with identical behaviour (verdicts, reasons, flags and scores matched on the fixture).
-Python 3.11+, Pydantic v2, stdlib `urllib` behind an injectable `HttpClient`, JSON-file `Repository`, argparse CLI
-(`run | list | prepare | probe`). See the README for the module layout.
+## Current state: stage 2 done (2026-12-02)
+Stage 1: ported from a working JavaScript v0 with identical behaviour; Pydantic v2, stdlib `urllib` behind an injectable
+`HttpClient`, argparse CLI. Stage 2: PostgreSQL 17 + pgvector in Docker Compose (127.0.0.1:5433), SQLAlchemy 2.0 tables in
+`db.py`, one Alembic migration, `PostgresRepository` (chosen when `DATABASE_URL` is set, otherwise the JSON file),
+`import-json`, `reevaluate` (no LLM), `embed` (OpenAI `text-embedding-3-small`, skips unchanged text), `search`
+(cosine distance, exact scan), `analyze` (pandas, `analytics.py`) and `notebooks/market_analysis.ipynb` (saved without outputs).
+His real data (183 jobs, 46 extracted, 13 matches) was imported and embedded (US$0.0007). See the README for commands and layout.
 
 Checks, all green at hand-off. Run them before and after every change:
 ```
-pytest            # 36 tests, offline (fake HTTP, fixtures)
+pytest            # 57 pass offline, 7 Postgres tests skipped
+TEST_DATABASE_URL=postgresql+psycopg://jobagent:jobagent@localhost:5433/jobagent_test pytest   # all 64 (db container up)
 ruff check . && ruff format --check .
 mypy src          # strict
 ```
@@ -47,9 +51,8 @@ mypy src          # strict
 - **Hosting:** local Docker Compose only. He does not want to risk AWS costs; maybe later. A public demo, if any, uses sample data and the mock LLM, never his real profile or keys.
 - **Cost guards:** `maxLlmCallsPerRun`, cache extraction results, cheap model for extraction, a monthly spend limit on the provider account.
 
-## Remaining stages (summary; the detailed plan lives in `docs/stages.md`)
-2. **Postgres + pgvector**: schema (postings, extractions, verdicts, applications, source_runs), Alembic migrations, a `PostgresRepository` implementing the existing `Repository` protocol, `docker compose up db`. Add the first pandas analysis (skills in demand, remote vs on-site, commute) in a notebook or module. Add OpenAI embeddings per posting.
-3. **FastAPI**: list/filter jobs, change state (new/saved/dismissed), prepare application, render CV, semantic search over postings. OpenAPI docs. Replaces the v0 web page.
+## Remaining stages (summary; the detailed plan lives in `docs/stages.md`; stages 1 and 2 are DONE)
+3. **FastAPI**: list/filter jobs, change state (new/saved/dismissed), prepare application, render CV, semantic search over postings. OpenAPI docs. Replaces the v0 web page. Runs stay CLI/cron only (no `POST /runs`); no `applied` state for now (he said).
 4. **LangChain agent** with tools: `search_postings`, `market_stats` (fixed safe queries, no free-form SQL), `score_match`, `draft_application`. Keep the claim check on every draft. Add a small retrieval check (20-30 hand-written questions, recall@3) and report it in the README.
 5. **React dashboard**: Matches / Saved / Rejected (with reasons) / Dismissed, stats page, chat panel, approval queue, CV preview.
 6. **Ship it**: Dockerfiles, full compose, GitHub Actions CI (ruff, mypy, pytest, compose smoke test), README with architecture diagram and screenshots, optional PDF/DOCX CV output.
@@ -64,11 +67,14 @@ do this without being asked:
 4. Stop and show him the plan. Do NOT start the next stage until he says so.
 
 ## Known gaps and unverified things
-- First live run (2026-12-02, mock LLM): GitHub issues, Greenhouse (quintoandar, vtex) and Ashby (nubank) work against the real APIs. Lever verified the same day (ciandt, flashapp, neon, swile). It found one bug (hyphenated "Full-stack" titles were skipped as non-dev), now fixed and tested. No real LLM call has been made yet.
+- Live runs (2026-12-02): GitHub issues, Greenhouse, Lever and Ashby work against the real APIs; real OpenAI extraction (gpt-4o-mini) and embeddings work. Bugs found and fixed with tests: hyphenated "Full-stack" titles, emoji-prefixed labels (react-brasil), OpenAI JSON mode on prose, silent runs that looked frozen (now progress per LLM call; Ctrl+C saves).
 - `watchlist.json` holds 17 company boards Claude found by probing ~130 Brazilian tech companies (he does not care which company, only the role). Dry run: ~1,400 postings collected, 46 reach the LLM on a first run.
 - backend-br/vagas and frontendbr/vagas had only ~47 open issues, mostly senior/pleno: expect few matches from them; company boards matter more.
 - `config.json` commute minutes are rough guesses; cities missing from the table count as too far.
-- Gupy endpoint/params unverified. Greenhouse/Ashby dates mean "last updated", not first posted.
+- Greenhouse dates mean "last updated", not first posted (`list` labels them "updated").
+- Semantic search quality is mediocre on 46 jobs: the embedded text includes up to 3000 chars of body, so company boilerplate dilutes it. Stage 4's retrieval check should compare embedding-text variants (e.g. title + stack + requirements only).
+- Most extracted jobs are in São Paulo city, rated ~75 min in the commute table (a guess): that one number decides most verdicts. Ask him to measure real commutes, then `jobagent reevaluate`.
+- `source_runs` (per-source fetch log) was not built in stage 2; a `runs` table stores only when each run finished. Add per-source rows with `POST /runs` in stage 3 if the dashboard needs them.
 - CV is Portuguese only. The same job from two sources is not de-duplicated. The "degree (you finish Dec 2026)" flag text is hard-coded.
 - `pip install -e ".[dev]"` works (tested 2026-12-02, Python 3.13) and gives the `jobagent` command.
 

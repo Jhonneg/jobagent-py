@@ -1,0 +1,22 @@
+# Local database only. Start it with:  docker compose up -d db
+# Postgres with the pgvector extension, so normal data and embeddings live in one database.
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: jobagent
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-jobagent}  # local only; override in .env if you like
+      POSTGRES_DB: jobagent
+    ports:
+      - "127.0.0.1:5433:5432"  # localhost only; 5433 because 5432 is often taken by another Postgres
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro  # runs once, on the first start
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jobagent -d jobagent"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  pgdata:

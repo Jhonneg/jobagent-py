@@ -4,6 +4,13 @@ python -m jobagent run [--fixture tests/fixtures/issues.json] [--now 2026-11-27T
 python -m jobagent list [--status pass|reject|all] [--limit 20]
 python -m jobagent prepare <job-id>
 python -m jobagent probe <company-slug>
+
+With DATABASE_URL set (stage 2), jobs live in Postgres instead of the JSON file:
+python -m jobagent import-json [--from data/jobs.json]   copy the JSON file into the database
+python -m jobagent reevaluate [--dry-run]                re-apply config.json rules, no LLM calls
+python -m jobagent embed                                 embed new/changed jobs (OpenAI)
+python -m jobagent search "backend node remoto"          semantic search over embedded jobs
+python -m jobagent analyze                               market summary (pandas)
 """
 
 from __future__ import annotations
@@ -19,12 +26,13 @@ from pathlib import Path
 
 from .apply import draft_application, render_cv_html
 from .dates import parse_dt, utcnow
+from .embeddings import embed_jobs, make_embedder
 from .http import HttpClient, UrllibClient
 from .llm import make_llm
 from .loaders import load_config, load_master, load_watchlist
 from .models import Job, Posting
-from .pipeline import process_postings
-from .repository import JsonFileRepository
+from .pipeline import process_postings, reevaluate
+from .repository import JsonFileRepository, Repository
 from .sources.boards import fetch_board, probe_slug
 from .sources.github import fetch_issues, to_posting
 from .sources.gupy import fetch_gupy
@@ -65,6 +73,16 @@ def date_range(postings: Sequence[Posting]) -> str:
     return f"newest {dates[-1]:%Y-%m-%d}, oldest {dates[0]:%Y-%m-%d}"
 
 
+def open_repository(env: Mapping[str, str], data_file: Path) -> Repository:
+    """Postgres when DATABASE_URL is set, otherwise the JSON file. Everything else only sees Repository."""
+    url = env.get("DATABASE_URL")
+    if not url:
+        return JsonFileRepository(data_file)
+    from .pg_repository import PostgresRepository, connect  # imported here: JSON-only use needs no database
+
+    return PostgresRepository(connect(url))
+
+
 def _parser() -> argparse.ArgumentParser:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--config", default="config.json")
@@ -93,6 +111,20 @@ def _parser() -> argparse.ArgumentParser:
 
     probe = sub.add_parser("probe", parents=[common], help="which job board hosts this company slug?")
     probe.add_argument("slug")
+
+    imp = sub.add_parser("import-json", parents=[common], help="copy a jobs.json file into the database")
+    imp.add_argument("--from", dest="source", default="data/jobs.json")
+
+    reev = sub.add_parser("reevaluate", parents=[common], help="re-apply config.json to stored jobs (no LLM)")
+    reev.add_argument("--dry-run", action="store_true", help="show what would change, save nothing")
+
+    sub.add_parser("embed", parents=[common], help="embed new or changed jobs for semantic search")
+
+    search = sub.add_parser("search", parents=[common], help="find jobs by meaning (needs `embed` first)")
+    search.add_argument("query")
+    search.add_argument("--limit", type=int, default=10)
+
+    sub.add_parser("analyze", parents=[common], help="summary of the market in your stored postings")
     return parser
 
 
@@ -158,7 +190,7 @@ def main(
         print(json.dumps({"hits": hits, "errors": errors}, indent=2, ensure_ascii=False))
         return 0
 
-    repo = JsonFileRepository(data_file)
+    repo = open_repository(env, data_file)
 
     if args.command == "run":
         now = parse_dt(args.now) if args.now else utcnow()
@@ -213,6 +245,64 @@ def main(
         print("Nothing was sent anywhere. Read both, fix anything wrong, and apply yourself.")
         for warning in application.warnings:
             print(f"WARNING: {warning}")
+        return 0
+
+    if args.command == "import-json":
+        if not env.get("DATABASE_URL"):
+            log("import-json copies into the database: set DATABASE_URL first (see .env.example).")
+            return 1
+        source = JsonFileRepository(Path(args.source))
+        jobs = source.all()
+        for job in jobs:
+            repo.put(job)  # an upsert: importing twice is harmless
+        if source.last_run and repo.last_run is None:
+            repo.last_run = source.last_run
+        print(f"Imported {len(jobs)} jobs from {args.source}.")
+        return 0
+
+    if args.command == "reevaluate":
+        changed = reevaluate(repo.all(), load_config(args.config), utcnow())
+        flipped = [(a, b) for a, b in changed if a.verdict.status != b.verdict.status]
+        for old, new in flipped:
+            why = "; ".join(new.verdict.reasons or new.verdict.flags) or "-"
+            print(f"{old.verdict.status} -> {new.verdict.status}  {new.title[:70]}\n      {why}")
+        if not args.dry_run:
+            for _, updated in changed:
+                repo.put(updated)
+            repo.save()
+        verb = "would change" if args.dry_run else "changed"
+        print(
+            f"{len(changed)} verdicts {verb} ({len(flipped)} pass/reject flips, the rest are score updates)."
+        )
+        return 0
+
+    if args.command in ("embed", "search"):
+        from .pg_repository import PostgresRepository
+
+        if not isinstance(repo, PostgresRepository):
+            log(f"`{args.command}` needs the database (vectors live in pgvector): set DATABASE_URL.")
+            return 1
+        embedder = make_embedder(env, http)
+        if args.command == "embed":
+            done = embed_jobs(repo.all(), repo, embedder, now=utcnow(), log=log)
+            print(
+                f"Embedded {done.embedded} jobs ({done.unchanged} unchanged, skipped). "
+                f"{done.tokens} tokens, about US${done.estimated_usd:.4f}."
+            )
+            return 0
+        query_vector = embedder.embed([args.query]).vectors[0]
+        for job_id, distance in repo.nearest(query_vector, args.limit):
+            hit = repo.get(job_id)
+            if hit:
+                print(
+                    f"{1 - distance:.2f}  [{hit.verdict.status} {hit.verdict.score:>3}] {hit.title[:80]}\n      {hit.url}"
+                )
+        return 0
+
+    if args.command == "analyze":
+        from .analytics import jobs_frame, summary  # pandas is slow to import; only this command needs it
+
+        print(summary(jobs_frame(repo.all())))
         return 0
 
     return 2  # unreachable: argparse enforces a known command

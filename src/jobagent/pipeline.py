@@ -90,3 +90,24 @@ def process_postings(
 
     repo.last_run = now
     return stats
+
+
+def reevaluate(jobs: Iterable[Job], config: Config, now: datetime) -> list[tuple[Job, Job]]:
+    """Apply the current rules (config.json) to stored extractions again. Zero LLM calls.
+
+    Returns (before, after) for every job whose verdict changed. Jobs rejected by the free checks have no
+    extraction, so they are left as they are. Scores also move as postings age (freshness is part of the
+    score), so re-running on a later day changes some scores even with the same config.
+    """
+    changed: list[tuple[Job, Job]] = []
+    for job in jobs:
+        if job.extracted is None:
+            continue
+        posting = Posting(
+            id=job.id, source=job.source, url=job.url, title=job.title, body=job.body,
+            labels=job.labels, posted_at=job.posted_at, company=job.company,
+        )  # fmt: skip
+        verdict = evaluate(posting, job.extracted, config, now)
+        if verdict != job.verdict:
+            changed.append((job, job.model_copy(update={"verdict": verdict})))
+    return changed

@@ -44,6 +44,8 @@ in the chat and accepted or not yet challenged. If something here is wrong or ou
 | **`master.json` is the only source of facts** for CVs and notes | Prevents invented experience | LLM free-writing from the posting |
 | **Round half up** in the score | v0 (JavaScript `Math.round`) rounded halves up; Python's `round()` goes to even | Python `round()` |
 | **Sources: role-based, free only** (GitHub job repos, plus company boards Claude found and put in the watchlist, since he does not care which company) | He wants jobs by role, not by company (he said); cost-sensitive | **Indeed** (no public search API, scraping forbidden). **Adzuna** (checked 2026-12-02: full API access needs a card and a paid plan; only 25 free test calls). **Gupy** (checked 2026-12-02: the candidate terms, last updated 2021-04-19, section 10, forbid "aggregating, copying or duplicating parts of the GUPY platform ... including expired job opportunities"; the adapter stays disabled) |
+| **Stage 2 answers (he said, 2026-12-02)**: OpenAI `text-embedding-3-small` for embeddings; OK to add sqlalchemy, alembic, psycopg, pgvector, pandas, jupyter | He already has an OpenAI key; cheap at this volume | - |
+| **Stage 3 answers (he said, 2026-12-02)**: runs stay CLI/cron only (no `POST /runs`); no `applied` state for now; OK to add fastapi, uvicorn, httpx (dev) | Keep it simple: the API reads and edits stored jobs, collection stays a separate command | Running the pipeline inside the API as a background task |
 | **stdlib `urllib` behind an `HttpClient` interface** | `httpx` could not be installed in the build sandbox; the interface makes it swappable | Hard-coding a client |
 
 ## Out of scope
