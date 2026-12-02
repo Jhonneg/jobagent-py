@@ -1,8 +1,8 @@
 import json
 
-from helpers import FIXTURE_FILE, ROOT
+from helpers import FIXTURE_FILE, NOW, ROOT, make_job, posting
 
-from jobagent.cli import load_dotenv, main
+from jobagent.cli import date_label, date_range, load_dotenv, main
 
 NOW_ARG = "2026-11-27T12:00:00Z"
 
@@ -30,6 +30,7 @@ def test_run_list_prepare_flow_offline(tmp_path, monkeypatch, capsys):
     assert main(["list", *args], env=env) == 0
     listing = capsys.readouterr().out
     assert "github:fixture/vagas#1" in listing
+    assert "posted 2026-11-26" in listing  # every listed job shows its date
     assert "github:fixture/vagas#4" not in listing  # rejected, hidden by default
     assert main(["list", *args, "--status", "reject"], env=env) == 0
     assert "github:fixture/vagas#4" in capsys.readouterr().out
@@ -52,3 +53,15 @@ def test_dotenv_reader_keeps_real_environment_variables(tmp_path):
     env = {"LLM_PROVIDER": "mock"}
     load_dotenv(tmp_path / ".env", env)
     assert env == {"LLM_PROVIDER": "mock", "OPENAI_API_KEY": "k"}
+
+
+def test_dates_say_what_they_mean_posted_updated_or_first_seen():
+    assert date_label(make_job(), NOW) == "posted 2026-11-26 (1d ago)"
+    # yesterday evening is "1d ago", not "today", even if under 24 hours have passed
+    assert date_label(make_job(posted_at=NOW.replace(day=26, hour=23)), NOW).endswith("(1d ago)")
+    assert date_label(make_job(source="greenhouse:acme"), NOW).startswith("updated 2026-11-26")
+    assert date_label(make_job(posted_at=NOW, first_seen=NOW), NOW) == "first seen 2026-11-27 (today)"
+    assert date_range([posting(), posting(posted_at=NOW), posting(posted_at=None)]) == (
+        "newest 2026-11-27, oldest 2026-11-26"
+    )
+    assert date_range([]) == "no dates"

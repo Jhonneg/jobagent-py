@@ -39,6 +39,21 @@ def test_title_checks_dev_vs_non_dev_and_senior_vs_junior():
     assert is_dev_title("Desenvolvedor(a) Backend Júnior")
     assert is_dev_title("Software Engineer")
     assert is_dev_title("Estágio em Desenvolvimento de Software")
+    # seen live on backend-br/vagas: "full-stack" with a hyphen was skipped as non-dev
+    assert is_dev_title("[Remoto] Full-stack Engineer React.js • UX Design • Node.js (Strider)")
+    assert is_dev_title("Full Stack Engineer")
+    assert is_dev_title("Fullstack Developer")
+    # trainee programs: kept when they name a tech area, skipped when they don't
+    for title in (
+        "Programa Trainee Tech 2027",
+        "Trainee de Tecnologia",
+        "Tech Trainee",
+        "Trainee TI",
+        "Trainee em Dados",
+    ):
+        assert is_dev_title(title), title
+        assert not is_senior_title(title), title
+    assert not is_dev_title("Trainee Comercial")
     assert not is_dev_title("Analista de Marketing")
     assert not is_dev_title("Motorista")
     assert is_senior_title("Desenvolvedor Sênior")

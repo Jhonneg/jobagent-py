@@ -14,6 +14,7 @@ import os
 import re
 import sys
 from collections.abc import Mapping, Sequence
+from datetime import datetime
 from pathlib import Path
 
 from .apply import draft_application, render_cv_html
@@ -21,7 +22,7 @@ from .dates import parse_dt, utcnow
 from .http import HttpClient, UrllibClient
 from .llm import make_llm
 from .loaders import load_config, load_master, load_watchlist
-from .models import Posting
+from .models import Job, Posting
 from .pipeline import process_postings
 from .repository import JsonFileRepository
 from .sources.boards import fetch_board, probe_slug
@@ -41,6 +42,27 @@ def load_dotenv(path: Path, env: dict[str, str]) -> None:
         value = value.split(" #")[0].strip().strip("\"'")
         if value:
             env.setdefault(key.strip(), value)
+
+
+def date_label(job: Job, now: datetime) -> str:
+    """How fresh a job is, saying what the date really means (boards differ)."""
+    days = max(0, (now.date() - job.posted_at.date()).days)  # calendar days, not 24h periods
+    age = "today" if days == 0 else f"{days}d ago"
+    if job.posted_at == job.first_seen:
+        kind = "first seen"  # the board gave no date, so the pipeline used the day we found it
+    elif job.source.startswith("greenhouse:"):
+        kind = "updated"  # Greenhouse only gives "last updated", not the original posting date
+    else:
+        kind = "posted"
+    return f"{kind} {job.posted_at:%Y-%m-%d} ({age})"
+
+
+def date_range(postings: Sequence[Posting]) -> str:
+    """'newest 2026-12-01, oldest 2026-10-03' for a source's postings, for the run log."""
+    dates = sorted(p.posted_at for p in postings if p.posted_at)
+    if not dates:
+        return "no dates"
+    return f"newest {dates[-1]:%Y-%m-%d}, oldest {dates[0]:%Y-%m-%d}"
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -86,7 +108,7 @@ def _collect(args: argparse.Namespace, env: Mapping[str, str], http: HttpClient,
             got = fetch_issues(
                 src.repo, http, labels=src.labels, max_pages=config.max_pages, token=env.get("GITHUB_TOKEN")
             )
-            log(f"{src.repo}: {len(got)} open postings")
+            log(f"{src.repo}: {len(got)} open postings ({date_range(got)})")
             postings += got
         except Exception as err:  # noqa: BLE001 - one broken source must not stop the others
             log(f"{src.repo}: skipped ({err})")
@@ -96,7 +118,7 @@ def _collect(args: argparse.Namespace, env: Mapping[str, str], http: HttpClient,
         for company in watch.companies:
             try:
                 got = fetch_board(company, http)
-                log(f"{company.platform}:{company.slug}: {len(got)} open postings")
+                log(f"{company.platform}:{company.slug}: {len(got)} open postings ({date_range(got)})")
                 postings += got
             except Exception as err:  # noqa: BLE001
                 log(f"{company.platform}:{company.slug}: skipped ({err})")
@@ -109,7 +131,7 @@ def _collect(args: argparse.Namespace, env: Mapping[str, str], http: HttpClient,
                     state=watch.gupy.state,
                     max_pages=watch.gupy.max_pages,
                 )
-                log(f"gupy: {len(got)} postings")
+                log(f"gupy: {len(got)} postings ({date_range(got)})")
                 postings += got
             except Exception as err:  # noqa: BLE001
                 log(f"gupy: skipped ({err})")
@@ -156,10 +178,12 @@ def main(
     if args.command == "list":
         jobs = [j for j in repo.all() if args.status == "all" or j.verdict.status == args.status]
         jobs.sort(key=lambda j: (-j.verdict.score, -j.posted_at.timestamp()))
+        now = utcnow()
         for job in jobs[: args.limit]:
             notes = job.verdict.flags if job.verdict.status == "pass" else job.verdict.reasons
             print(
-                f"[{job.verdict.score:>3}] {job.title}\n      {job.url}\n      {'; '.join(notes) or '-'}\n      id: {job.id}"
+                f"[{job.verdict.score:>3}] {job.title}\n      {date_label(job, now)}\n      {job.url}\n"
+                f"      {'; '.join(notes) or '-'}\n      id: {job.id}"
             )
         print(f"\n{min(len(jobs), args.limit)} of {len(jobs)} shown", file=sys.stderr)
         return 0
