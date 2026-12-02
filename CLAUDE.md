@@ -34,7 +34,7 @@ Python 3.11+, Pydantic v2, stdlib `urllib` behind an injectable `HttpClient`, JS
 
 Checks, all green at hand-off. Run them before and after every change:
 ```
-pytest            # 35 tests, offline (fake HTTP, fixtures)
+pytest            # 36 tests, offline (fake HTTP, fixtures)
 ruff check . && ruff format --check .
 mypy src          # strict
 ```
