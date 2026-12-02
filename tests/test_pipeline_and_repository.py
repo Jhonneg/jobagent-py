@@ -61,7 +61,8 @@ def test_pipeline_old_postings_skipped_llm_cap_respected_failures_retried_not_st
     )
     assert failed.errors == 6
     assert len(failing_repo.all()) == 1  # only the prefiltered one is stored; the 6 failures will be retried
-    assert "boom" in logs[0]
+    assert any("boom" in line for line in logs)
+    assert logs[0].startswith("extracting 1 (max 100): ")  # progress before every LLM call
 
 
 def test_pipeline_with_board_postings_non_dev_skipped_missing_date_is_first_seen_company_stored(config):

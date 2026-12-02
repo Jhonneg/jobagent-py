@@ -65,3 +65,19 @@ def test_dates_say_what_they_mean_posted_updated_or_first_seen():
         "newest 2026-11-27, oldest 2026-11-26"
     )
     assert date_range([]) == "no dates"
+
+
+def test_ctrl_c_during_a_run_saves_the_jobs_already_done(tmp_path, monkeypatch, capsys):
+    import jobagent.cli as cli
+    from jobagent.repository import JsonFileRepository
+
+    def interrupted(_postings, *, repo, **_kwargs):
+        repo.put(make_job())  # one job finished (and paid for) before Ctrl+C
+        raise KeyboardInterrupt
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(cli, "process_postings", interrupted)
+    args = base_args(tmp_path)
+    assert main(["run", *args, "--fixture", str(FIXTURE_FILE)], env={"LLM_PROVIDER": "mock"}) == 130
+    assert "Saved 1 new jobs" in capsys.readouterr().err
+    assert JsonFileRepository(tmp_path / "jobs.json").has(make_job().id)

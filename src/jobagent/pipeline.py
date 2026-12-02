@@ -72,6 +72,8 @@ def process_postings(
             stats.capped += 1  # picked up on the next run
             continue
         llm_calls += 1
+        # One line per LLM call, so a slow run shows progress instead of looking frozen.
+        log(f"extracting {llm_calls} (max {config.max_llm_calls_per_run}): {posting.title[:80]}")
         try:
             extraction = extract(posting, llm)
             verdict = evaluate(posting, extraction, config, now)

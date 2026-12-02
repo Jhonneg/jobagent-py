@@ -23,7 +23,7 @@ pip install -e ".[dev]"
 cp .env.example .env            # add a key, or set LLM_PROVIDER=mock to stay offline
 cp master.example.json master.json   # then replace it with your own facts
 
-pytest                          # 35 tests, no network needed
+pytest                          # 36 tests, no network needed
 python -m jobagent run --fixture tests/fixtures/issues.json --now 2026-11-27T12:00:00Z   # offline demo
 python -m jobagent list                  # best matches first (--status reject to see why jobs were dropped)
 python -m jobagent prepare "<job id>"    # writes data/applications/<id>.cover.txt and .cv.html

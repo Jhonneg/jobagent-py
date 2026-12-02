@@ -163,14 +163,21 @@ def main(
     if args.command == "run":
         now = parse_dt(args.now) if args.now else utcnow()
         postings = _collect(args, env, http, log)
-        stats = process_postings(
-            postings,
-            config=load_config(args.config),
-            repo=repo,
-            llm=make_llm(env, json_mode=True),
-            now=now,
-            log=log,
-        )
+        before = len(repo.all())
+        try:
+            stats = process_postings(
+                postings,
+                config=load_config(args.config),
+                repo=repo,
+                llm=make_llm(env, json_mode=True),
+                now=now,
+                log=log,
+            )
+        except KeyboardInterrupt:
+            # Ctrl+C: keep the jobs already extracted (and paid for); the next run picks up the rest.
+            repo.save()
+            log(f"\nInterrupted. Saved {len(repo.all()) - before} new jobs; run again to continue.")
+            return 130
         repo.save()
         print(stats.model_dump_json())
         return 0
