@@ -1,9 +1,9 @@
 # Architecture
 
-**Status legend:** `[built]` exists and is tested (stages 1-5). `[decided]` agreed with Jhonne. `[proposed]` is Claude's
+**Status legend:** `[built]` exists and is tested (stages 1-6). `[decided]` agreed with Jhonne. `[proposed]` is Claude's
 design, to be confirmed with him when the stage starts. Do not treat `[proposed]` items as requirements.
 
-## Data flow `[built]` for steps 1-9 (dashboard and agent still to come)
+## Data flow `[built]`
 ```
 sources (GitHub issues, Greenhouse/Lever/Ashby, optional Gupy)
    -> 1 collect (Posting)            sources/*.py, injected HttpClient
@@ -52,9 +52,10 @@ Migrations: Alembic in `migrations/`, URL from `DATABASE_URL`. The first migrati
 `analytics.py`: pure pandas functions over `jobs_frame(jobs)` (top skills, work-mode share, junior share, commute bands,
 postings per week), unit-tested on tiny frames; `jobagent analyze` prints them; `notebooks/market_analysis.ipynb` charts them.
 
-## Scheduling `[decided]` simple
-One daily run through `jobagent run`: host cron calling `docker compose run --rm api jobagent run`, or APScheduler inside the
-API container. No Redis/Celery. Retries with `tenacity` inside the HTTP/LLM clients. Dedupe by job id (already in the pipeline).
+## Scheduling `[built]` in stage 6, simple
+One daily run at 08:00 (he said): host cron calls `scripts/daily.sh`, which runs `jobagent run && jobagent embed` in a
+one-off `api` container. No APScheduler, no Redis/Celery. Dedupe by job id (already in the pipeline). Not built:
+`tenacity` retries (one failing source is logged and skipped; the next day's run retries it).
 
 ## API `[built]` in stage 3, FastAPI
 `api.py`: `create_app(ApiDeps)`; `ApiDeps` carries the repository, master.json path, optional LLM, embedder and vector index.
@@ -98,9 +99,21 @@ for server state, React Router 8, Recharts, oxlint. One backend, one frontend; t
 - Safety: React escapes text; no `dangerouslySetInnerHTML`; `safeUrl` renders only https links; sandboxed CV preview.
 - Tests: Vitest + Testing Library with a stubbed `fetch` (`src/test/utils.tsx`); `scripts/smoke.mjs` against a live API.
 
-## Docker Compose `[decided]` local
-Services: `db` (a pgvector-enabled Postgres image such as `pgvector/pgvector`), `api` (FastAPI + the CLI), `web` (React build served by a
-small static server), optional `scheduler`. Data and the Postgres volume are git-ignored. `[built]` stage 2: `db` only (pgvector/pgvector:pg17, 127.0.0.1:5433). Secrets come from `.env`.
+## Docker Compose `[built]` in stage 6, local only
+- `Dockerfile`: stage 1 `node:24-slim` builds `web/dist`; stage 2 `python:3.13-slim`, `pip install .` (no dev extras),
+  migrations, default config files, the demo fixture, the built dashboard; runs as uid 1000. `.dockerignore` keeps `.env`,
+  `master.json`, `data/`, `.git` and `docs/` out of the image. ~410 MB.
+- `docker/entrypoint.sh`: `alembic upgrade head` when `DATABASE_URL` is set, then the command (`serve` by default, or any
+  CLI command via `docker compose run --rm api jobagent ...`).
+- `db`: pgvector/pgvector:pg17, 127.0.0.1:5433, named volume, a `jobagent_test` database created on first start.
+- `api`: one container for the API, the CLI and the dashboard (FastAPI serves `web/dist`: `mount_dashboard`, a catch-all
+  GET added after every API route and hidden from OpenAPI). Waits for a healthy `db`; `DATABASE_URL` points at `db:5432`
+  (overrides the host value in `.env`); `config.json`, `watchlist.json`, `master.json` mounted read-only, `data/` read-write.
+  Binds 0.0.0.0 inside the container, published on 127.0.0.1:8000 only.
+- `demo` (compose profile): same image, no database (JSON file in the container), mock LLM, fixture postings and
+  `master.example.json`; 127.0.0.1:8001. Used by the CI smoke test.
+- CI (`.github/workflows/ci.yml`): ruff, mypy, pytest with a pgvector service; dashboard typecheck/lint/test/build;
+  build the image, start `demo`, run `web/scripts/smoke.mjs`. No secrets.
 
 ## Security and privacy `[decided]` unless noted
 - Never send contact details to the LLM (`build_cover_prompt` is tested for this). Treat posting text and LLM output as untrusted.

@@ -30,5 +30,17 @@ await check('/stats/market', (b) => assert(typeof b.jobs === 'number', 'no job c
 await check('/stats/skills', (b) => assert(Array.isArray(b), 'not a list'))
 await check('/stats/missing-skills', (b) => assert(Array.isArray(b), 'not a list'))
 
-console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed')
+// The built dashboard (served by the API since stage 6). `jobagent serve` without `npm run build` has none: skip.
+try {
+  const res = await fetch(API + '/stats')
+  const html = await res.text()
+  if (res.status === 404) console.log('skip /    (dashboard not built)')
+  else if (res.ok && html.includes('<div id="root">')) console.log('ok   /stats (dashboard index.html)')
+  else throw new Error(`HTTP ${res.status}, no dashboard root element`)
+} catch (err) {
+  failed++
+  console.log(`FAIL /stats (dashboard): ${err.message}`)
+}
+
+console.log(failed ?`\n${failed} check(s) failed` : '\nall checks passed')
 process.exit(failed ? 1 : 0)

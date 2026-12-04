@@ -1,0 +1,15 @@
+# Keep secrets, personal data and local build output out of the image (and the build context).
+.env
+master.json
+data/
+.git/
+.venv/
+**/__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+web/node_modules/
+web/dist/
+docs/
+notebooks/

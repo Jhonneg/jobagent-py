@@ -1,14 +1,42 @@
 # job-agent (Python)
 
-Collects junior developer postings from public sources, extracts the requirements with an LLM, filters out
-what doesn't fit you (stack, seniority, distance, location rules), and **prepares** a tailored CV and cover note
-for the ones that do. It never applies for you.
+A personal tool for a junior developer's job search. It collects fresh postings from public sources, reads each one
+with an LLM, drops what doesn't fit (stack, seniority, distance), and **prepares** a tailored CV and cover note for
+the ones that do. **It never applies for you**: you read every draft and send it yourself.
 
-Stages 1 to 5 of the Python rewrite are done: the tested core and a CLI; PostgreSQL + pgvector storage with
-embeddings, semantic search and a pandas market analysis; a FastAPI HTTP API; a LangChain chat agent with tools and
-a small retrieval check; and a React dashboard. Stage 6 adds Docker for everything and CI.
+Stack: Python 3.13, Pydantic, PostgreSQL + pgvector, SQLAlchemy + Alembic, pandas, FastAPI, LangChain (OpenAI),
+React + TypeScript, Docker Compose, GitHub Actions.
 
 ![Matches](docs/screenshots/matches.png)
+
+## How it works
+
+1. **Collect** open postings from GitHub job-issue repos and company boards (Greenhouse, Lever, Ashby public JSON).
+2. **Filter for free first**: already seen, not a dev title, too old, senior labels. Only what survives costs an LLM call.
+3. **Extract** stack, level, years, work mode and city with an LLM into fixed, validated fields (Pydantic).
+4. **Evaluate** with plain rules from `config.json`: hard rejects (senior, too far), flags and a 0-100 score.
+   The data lands in Postgres, with an embedding per job for semantic search.
+5. **Use it**: a dashboard to review matches and prepare applications (facts come only from `master.json`, with a
+   claim check), market stats, and a chat agent whose tools can read and draft but never send.
+
+```mermaid
+flowchart LR
+  subgraph Sources["Public sources"]
+    GH["GitHub issues<br/>(job repos)"]
+    BO["Company boards<br/>Greenhouse · Lever · Ashby"]
+  end
+  subgraph Run["jobagent run (daily, cron)"]
+    PF["Free prefilter"] --> EX["LLM extraction<br/>(capped per run)"] --> EV["Rules + score"]
+  end
+  GH --> PF
+  BO --> PF
+  EV --> DB[("PostgreSQL<br/>+ pgvector")]
+  EM["jobagent embed<br/>(OpenAI embeddings)"] --> DB
+  DB --> API["FastAPI"]
+  API --> WEB["React dashboard"]
+  API --> AG["LangChain agent<br/>(read + draft only)"]
+  MJ["master.json<br/>(only source of CV facts)"] --> API
+```
 
 ## Rules (do not break)
 
@@ -18,7 +46,53 @@ a small retrieval check; and a React dashboard. Stage 6 adds Docker for everythi
 4. **No LinkedIn scraping.** Public APIs and feeds only (GitHub issues, Greenhouse / Lever / Ashby JSON).
 5. **Don't send contact details to the LLM.**
 
-## Quick start
+## Run it with Docker (stage 6)
+
+```bash
+cp .env.example .env                  # add OPENAI_API_KEY (or LLM_PROVIDER=mock to stay offline)
+cp master.example.json master.json    # then replace it with your own facts
+docker compose up -d                  # database + API + dashboard; open http://127.0.0.1:8000
+docker compose run --rm api jobagent run     # collect now (any CLI command works this way)
+docker compose run --rm api jobagent embed   # embed new jobs for search and chat
+```
+
+One image holds the API, the CLI and the built dashboard: FastAPI serves the React files itself, so there is one
+container, one port and no CORS. On start the container applies database migrations (`alembic upgrade head`).
+`config.json`, `watchlist.json` and `master.json` are mounted read-only: edit them and the next command uses them,
+no rebuild. Every port is published on `127.0.0.1` only; the API has no login, so it must not face a network.
+After changing code: `docker compose up -d --build`.
+
+### Daily run
+
+`scripts/daily.sh` runs `jobagent run` then `jobagent embed` in a one-off container (also fine by hand). To run it
+every day at 08:00, add this line with `crontab -e` (use your own path):
+
+```
+0 8 * * * /home/you/job-agent-py/scripts/daily.sh >> /home/you/job-agent-py/data/daily.log 2>&1
+```
+
+Cron skips the run if the computer is off at 08:00; the next day's run catches up, because postings stay open.
+Cost per run is capped by `maxLlmCallsPerRun` in `config.json`; already-seen postings are never re-read.
+
+### Demo mode (no keys, no personal data)
+
+```bash
+docker compose --profile demo up -d --build demo   # http://127.0.0.1:8001
+```
+
+Seven sample postings go through the real pipeline with the mock LLM (a keyword heuristic) and the example profile
+(`master.example.json`), stored in a throwaway file inside the container. No database, no API key, none of your data.
+CI runs this same container and checks every endpoint the dashboard uses.
+
+### CI
+
+`.github/workflows/ci.yml` runs on every push: ruff, mypy (strict) and pytest with a pgvector service (so the
+database tests run too); the dashboard's typecheck, lint, tests and build; then builds the image, starts the demo
+and runs the smoke test against it. No secrets: everything is offline.
+
+## Develop without Docker
+
+### Quick start
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
@@ -81,15 +155,17 @@ jobagent serve                  # http://127.0.0.1:8000 ; try every endpoint at 
 
 Job ids contain `/` and `#` (`github:backend-br/vagas#123`): send `#` as `%23`. The API does not collect postings:
 runs stay `jobagent run`. It listens on 127.0.0.1 only and has **no login**: add authentication before ever exposing it
-to a network. CORS allows only the local dashboard dev server (`http://localhost:5173`).
+to a network. CORS allows only the local dashboard dev server (`http://localhost:5173`). The CV page prints to
+PDF from the browser (Ctrl+P, "Save as PDF"); there is no PDF library on purpose.
 
 ## Dashboard (stage 5)
 
 ```bash
 docker compose up -d db
 jobagent serve                  # terminal 1: the API on 127.0.0.1:8000
-cd web && npm install && npm run dev   # terminal 2: open http://localhost:5173
+cd web && npm install && npm run dev   # terminal 2: open http://localhost:5173 (reloads as you edit)
 ```
+After `npm run build`, `jobagent serve` also serves the built dashboard at http://127.0.0.1:8000 (as Docker does).
 
 Pages: **Matches** (passed, not yet saved or dismissed), **Saved**, **Rejected** (with the reasons, to tune
 `config.json`), **Dismissed**, a **job page** (why it passed or failed, your stack highlighted, *Prepare application*:
@@ -158,31 +234,44 @@ src/jobagent/
   db.py          database tables (SQLAlchemy 2.0); pg_repository.py: the Postgres Repository + vectors
   embeddings.py  Embedder interface, OpenAI + offline fake, embed only new/changed jobs
   analytics.py   pandas market analysis (pure functions over a DataFrame)
-  api.py         FastAPI app (create_app + ApiDeps); api_models.py: request/response shapes
+  api.py         FastAPI app (create_app + ApiDeps), also serves the built dashboard; api_models.py: shapes
   agent.py       the LangChain agent: system prompt, call limits, token/cost accounting
   agent_tools.py the agent's five tools (thin wrappers; none can send anything)
   retrieval.py   recall@3 check of semantic search, per embedded-text variant
-web/             the React dashboard (see web/README.md)
   apply.py       fact selection, CV HTML, cover note, claim check
   llm.py http.py LLM providers (anthropic | openai | mock) over a small injectable HTTP client
   sources/       github issues, greenhouse/lever/ashby, gupy (disabled: its terms forbid aggregating)
   cli.py         run | list | prepare | probe | import-json | reevaluate | embed | search | analyze | serve |
                  chat | retrieval-check | openapi
-migrations/      Alembic migrations          docker-compose.yml  the local database
+web/             the React dashboard (see web/README.md)
+migrations/      Alembic migrations
 notebooks/       market_analysis.ipynb (saved without outputs)
 tests/           pytest, fixtures, fake HTTP (no network in tests)
+Dockerfile  docker-compose.yml  docker/entrypoint.sh  scripts/daily.sh  .github/workflows/ci.yml
 ```
 
 ## Known gaps
 
-- Live GitHub / Greenhouse / Lever / Ashby calls have not been run against the real services yet (only fakes). Expect small fixes on the first real run.
-- `config.json` commute minutes are rough guesses; cities missing from the table count as too far.
-- The Gupy endpoint and parameter names are unverified; keep it disabled until you have checked a real response and Gupy's terms.
-- Greenhouse and Ashby dates mean "last updated", not "first posted". The same job in two sources is not de-duplicated.
-- The CV is Portuguese only.
+- `config.json` commute minutes are rough guesses, and most postings are in São Paulo city, so that one number decides
+  many verdicts. Cities missing from the table count as too far.
+- Greenhouse dates mean "last updated", not "first posted". The same job in two sources is not de-duplicated.
+- The CV is Portuguese only. The demo has only seven sample postings.
+- The 26 retrieval-check questions were drafted from the same fields the embedded text contains (see above).
+
+## What I'd improve next
+
+Real commute times instead of the hand-made table; de-duplicating the same job across sources; an English CV;
+logging LLM calls and cost per run to show on the dashboard; authentication before any network exposure; a larger
+sample dataset for a public demo.
+
+## How it was built
+
+Built in six stages, each ending with something that runs: a JavaScript prototype ported to Python with identical
+behaviour on a fixture, then a database, an API, an agent, a dashboard and Docker. The code was written with AI
+assistance (Claude Code) and reviewed stage by stage; decisions and their reasons are in `docs/`.
 
 ## Private files
 
 `master.json` (your real facts and contact details), `.env` (API keys) and `data/` (stored jobs and drafted
-applications) are git-ignored. The repo ships `master.example.json` with made-up contact details, and the tests
-use that file, so they pass on a fresh clone.
+applications) are git-ignored and never copied into the Docker image (`.dockerignore`). The repo ships
+`master.example.json` with made-up contact details, and the tests and the demo use that file.

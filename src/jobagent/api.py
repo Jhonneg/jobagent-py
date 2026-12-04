@@ -7,7 +7,11 @@ What it does NOT do: collect postings. Runs stay `jobagent run` (CLI/cron).
 Everything an endpoint needs (storage, LLM, embedder, file paths) comes in one `ApiDeps` object given to
 `create_app`. Production builds it from the environment (`deps_from_env`); tests pass in-memory fakes.
 
+It also serves the built React dashboard (web/dist) when it exists, so one server and one port do everything
+(stage 6). The Vite dev server (npm run dev) still works on its own port through CORS.
+
 It listens on 127.0.0.1 only and has no login: add authentication before ever exposing it to a network.
+(In Docker it binds 0.0.0.0 inside the container, and compose publishes the port on 127.0.0.1 only.)
 Job ids contain "/" and "#" (e.g. github:backend-br/vagas#123): send "#" as %23 in URLs.
 """
 
@@ -20,7 +24,7 @@ from typing import TYPE_CHECKING, Annotated, Any, Literal, Protocol
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse
 
 from .api_models import (
     ChatReply,
@@ -63,6 +67,7 @@ class ApiDeps:
     vectors: VectorIndex | None = None
     agent: JobAgent | None = None  # None: /chat answers 409
     my_stack: list[str] = field(default_factory=list)  # config.json profile.stack, for /stats/missing-skills
+    web_dist: Path | None = None  # the built dashboard (npm run build); None: API only
 
 
 def deps_from_env(env: Mapping[str, str], *, data_file: Path, master: Path) -> ApiDeps:
@@ -293,17 +298,52 @@ def create_app(deps: ApiDeps) -> FastAPI:
             ],
         )
 
+    if deps.web_dist is not None:
+        mount_dashboard(app, deps.web_dist)  # last, so every API route above wins over the catch-all
     return app
 
 
-def serve(env: Mapping[str, str], *, port: int, data_file: Path, master: Path, config: Path) -> None:
+def mount_dashboard(app: FastAPI, dist: Path) -> None:
+    """Serve the React dashboard from the same server: one container, same origin, so no CORS needed.
+
+    A file in web/dist (e.g. /assets/index-3f2a.js) is sent as is; any other path gets index.html, so a reload
+    on /stats or /job?id=... still opens the dashboard and React Router picks the page.
+    """
+    root = dist.resolve()
+    index = root / "index.html"
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def dashboard(path: str) -> FileResponse:
+        file = (root / path).resolve()
+        # is_relative_to: "/../../etc/passwd" must never leave web/dist
+        if path and file.is_file() and file.is_relative_to(root):
+            return FileResponse(file)
+        return FileResponse(index)
+
+
+def serve(
+    env: Mapping[str, str],
+    *,
+    host: str = "127.0.0.1",
+    port: int,
+    data_file: Path,
+    master: Path,
+    config: Path,
+    web_dist: Path | None = None,
+) -> None:
     import uvicorn
 
     deps = deps_from_env(env, data_file=data_file, master=master)
     deps.my_stack = load_config(config).profile.stack
+    if web_dist is not None and (web_dist / "index.html").is_file():
+        deps.web_dist = web_dist
+        print(f"Dashboard: http://127.0.0.1:{port}/  (from {web_dist})")
+    else:
+        print("Dashboard not built (cd web && npm run build): serving the API only.")
     if env.get("OPENAI_API_KEY"):  # without a key the API still works; only /chat answers 409
         from .agent import JobAgent, make_chat_model
 
         deps.agent = JobAgent(make_chat_model(env), tools_for(deps, deps.my_stack))
-    # 127.0.0.1 only: there is no login, so the API must not be reachable from the network.
-    uvicorn.run(create_app(deps), host="127.0.0.1", port=port)
+    # 127.0.0.1 by default: there is no login, so the API must not be reachable from the network.
+    # Docker passes --host 0.0.0.0 (the container's own network); compose publishes it on 127.0.0.1 only.
+    uvicorn.run(create_app(deps), host=host, port=port)
