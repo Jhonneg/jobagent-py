@@ -119,6 +119,22 @@
       "description": "text in the title or company"
      },
      {
+      "name": "sort",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "score",
+        "date"
+       ],
+       "type": "string",
+       "description": "score: best match first; date: newest posting first",
+       "default": "score",
+       "title": "Sort"
+      },
+      "description": "score: best match first; date: newest posting first"
+     },
+     {
       "name": "limit",
       "in": "query",
       "required": false,

@@ -170,7 +170,7 @@ jobagent serve                  # http://127.0.0.1:8000 ; try every endpoint at 
 | Endpoint | What it does |
 |---|---|
 | `GET /health` | storage in use, number of jobs, last run, whether search is available |
-| `GET /jobs?status=pass\|reject\|all&state=&mode=&min_score=&q=&limit=&offset=` | jobs, best score first, paged |
+| `GET /jobs?status=pass\|reject\|all&state=&mode=&min_score=&q=&sort=score\|date&limit=&offset=` | jobs, best score first (or newest first with `sort=date`), paged |
 | `GET /jobs/{id}` | one job with its extraction, verdict and drafted application |
 | `PATCH /jobs/{id}/state` `{"state": "saved"}` | `new`, `saved` or `dismissed` |
 | `POST /jobs/{id}/prepare` | draft a cover note and pick CV facts; stored, **never sent**; returns claim-check warnings |

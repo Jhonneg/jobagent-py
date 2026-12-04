@@ -44,3 +44,14 @@ test('filters go to the API as query parameters', async () => {
   expect([last.get('mode'), last.get('status')]).toEqual(['remote', 'pass'])
   expect(new URLSearchParams(calls[0].query).get('mode')).toBeNull() // no filter before the change
 })
+
+test('sorting by date asks the API for the newest first and starts again at page one', async () => {
+  const calls = mockApi({ 'GET /jobs': () => page([summary()]) })
+  renderPage(<JobsPage title="Matches" query={{ status: 'pass' }} empty="none" />)
+  await screen.findByText(summary().title)
+  expect(new URLSearchParams(calls[0].query).get('sort')).toBe('score') // best match is the default
+
+  await userEvent.selectOptions(screen.getByLabelText('Sort'), 'date')
+  await waitFor(() => expect(new URLSearchParams(calls.at(-1)!.query).get('sort')).toBe('date'))
+  expect(new URLSearchParams(calls.at(-1)!.query).get('offset')).toBe('0')
+})

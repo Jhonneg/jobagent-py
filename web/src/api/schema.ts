@@ -574,6 +574,8 @@ export interface operations {
                 min_score?: number;
                 /** @description text in the title or company */
                 q?: string | null;
+                /** @description score: best match first; date: newest posting first */
+                sort?: "score" | "date";
                 limit?: number;
                 offset?: number;
             };

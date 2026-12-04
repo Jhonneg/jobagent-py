@@ -56,6 +56,20 @@ def test_list_shows_matches_best_first_with_paging(client):
     assert (second["total"], len(second["items"]), second["items"][0]["id"]) == (3, 1, page["items"][1]["id"])
 
 
+def test_list_sorts_by_score_or_by_date(client):
+    def items(**params):  # noqa: ANN003, ANN202
+        return client.get("/jobs", params={"status": "all", **params}).json()["items"]
+
+    by_score = items()
+    assert [j["score"] for j in by_score] == sorted((j["score"] for j in by_score), reverse=True)
+
+    by_date = items(sort="date")
+    dates = [j["posted_at"] for j in by_date]
+    assert dates == sorted(dates, reverse=True)  # newest first
+    assert {j["id"] for j in by_date} == {j["id"] for j in by_score}  # same jobs, other order
+    assert client.get("/jobs", params={"sort": "oldest"}).status_code == 422
+
+
 def test_list_filters(client):
     def ids(**params):  # noqa: ANN003, ANN202
         return {j["id"] for j in client.get("/jobs", params=params).json()["items"]}

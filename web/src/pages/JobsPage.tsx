@@ -12,8 +12,9 @@ export default function JobsPage({ title, query, empty, showReasons = false }: P
   const [mode, setMode] = useState<JobsQuery['mode']>(undefined)
   const [minScore, setMinScore] = useState(0)
   const [text, setText] = useState('')
+  const [sort, setSort] = useState<NonNullable<JobsQuery['sort']>>('score')
   const [offset, setOffset] = useState(0)
-  const jobs = useJobs({ ...query, mode, min_score: minScore, q: text || undefined, limit: PAGE, offset })
+  const jobs = useJobs({ ...query, mode, min_score: minScore, q: text || undefined, sort, limit: PAGE, offset })
   const total = jobs.data?.total ?? 0
 
   return (
@@ -28,6 +29,15 @@ export default function JobsPage({ title, query, empty, showReasons = false }: P
           value={text}
           onChange={(e) => (setText(e.target.value), setOffset(0))}
         />
+        <select
+          className="select select-sm w-36"
+          aria-label="Sort"
+          value={sort}
+          onChange={(e) => (setSort(e.target.value as NonNullable<JobsQuery['sort']>), setOffset(0))}
+        >
+          <option value="score">Best match</option>
+          <option value="date">Newest first</option>
+        </select>
         <select
           className="select select-sm w-36"
           aria-label="Work mode"

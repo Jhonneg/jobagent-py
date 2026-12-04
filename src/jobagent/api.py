@@ -129,8 +129,12 @@ def filter_jobs(
     mode: Mode | None = None,
     min_score: int = 0,
     q: str | None = None,
+    sort: Literal["score", "date"] = "score",
 ) -> list[Job]:
-    """Plain Python over all jobs: fine for a few hundred. Move it into SQL if it ever gets slow."""
+    """Plain Python over all jobs: fine for a few hundred. Move it into SQL if it ever gets slow.
+
+    sort="score": best match first (newest first among equal scores). sort="date": newest posting first.
+    """
     needle = (q or "").casefold()
 
     def keep(j: Job) -> bool:
@@ -144,7 +148,10 @@ def filter_jobs(
         )
 
     found = [j for j in jobs if keep(j)]
-    found.sort(key=lambda j: (-j.verdict.score, -j.posted_at.timestamp()))
+    if sort == "date":
+        found.sort(key=lambda j: (-j.posted_at.timestamp(), -j.verdict.score))
+    else:
+        found.sort(key=lambda j: (-j.verdict.score, -j.posted_at.timestamp()))
     return found
 
 
@@ -188,10 +195,15 @@ def create_app(deps: ApiDeps) -> FastAPI:
         mode: Mode | None = None,
         min_score: Annotated[int, Query(ge=0, le=100)] = 0,
         q: Annotated[str | None, Query(max_length=100, description="text in the title or company")] = None,
+        sort: Annotated[
+            Literal["score", "date"], Query(description="score: best match first; date: newest posting first")
+        ] = "score",
         limit: Annotated[int, Query(ge=1, le=200)] = 50,
         offset: Annotated[int, Query(ge=0)] = 0,
     ) -> Page[JobSummary]:
-        found = filter_jobs(d.repo.all(), status=status, state=state, mode=mode, min_score=min_score, q=q)
+        found = filter_jobs(
+            d.repo.all(), status=status, state=state, mode=mode, min_score=min_score, q=q, sort=sort
+        )
         items = [JobSummary.from_job(j) for j in found[offset : offset + limit]]
         return Page[JobSummary](items=items, total=len(found), limit=limit, offset=offset)
 

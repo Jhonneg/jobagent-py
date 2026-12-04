@@ -62,7 +62,7 @@ one-off `api` container. No APScheduler, no Redis/Celery. Dedupe by job id (alre
 A module-level `Deps` dependency hands it to each endpoint, so tests build the app with in-memory fakes. Bound to `127.0.0.1`
 (single user, local only), so no login in this version. Add auth before ever exposing it.
 - `GET /health`: storage (postgres/json/memory), job count, `last_run`, whether search is available.
-- `GET /jobs?status=pass|reject|all&state=&mode=&min_score=&q=&limit=&offset=`: `Page[JobSummary]`, best score first. Filtering is plain Python over `repo.all()` (fine for hundreds of jobs).
+- `GET /jobs?status=pass|reject|all&state=&mode=&min_score=&q=&sort=score|date&limit=&offset=`: `Page[JobSummary]`, best score first, or newest first with `sort=date` (added after stage 7, he asked). Filtering is plain Python over `repo.all()` (fine for hundreds of jobs).
 - `GET /jobs/{id}`: the full `Job` (extraction, verdict, application). Ids contain "/" and "#": `{job_id:path}`, "#" sent as %23.
 - `PATCH /jobs/{id}/state`: `new|saved|dismissed` (no `applied` for now, he said); unknown fields are 422.
 - `POST /jobs/{id}/prepare`: `apply.draft_application`, stored on the job, never sent; returns the claim-check warnings.
