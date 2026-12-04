@@ -11,7 +11,7 @@ from alembic import context
 from sqlalchemy import create_engine
 
 from jobagent.cli import load_dotenv
-from jobagent.db import Base
+from jobagent.db import Base, sqlalchemy_url
 
 env = dict(os.environ)
 load_dotenv(Path(".env"), env)
@@ -21,6 +21,7 @@ if not url:
         "Set DATABASE_URL (see .env.example), e.g. postgresql+psycopg://jobagent:jobagent@localhost:5433/jobagent"
     )
 
+url = sqlalchemy_url(url)  # Neon hands out plain postgresql:// URLs
 target_metadata = Base.metadata
 
 

@@ -1,0 +1,21 @@
+# Render Blueprint (stage 7): the dashboard + API, hosted on Render's free plan, from this repo's Dockerfile.
+# In Render: New -> Blueprint -> pick this repo. It asks for the values marked `sync: false` (never stored in git).
+# master.json is added by hand as a Secret File named master.json (service -> Environment -> Secret Files).
+services:
+  - type: web
+    name: jobagent
+    runtime: docker
+    plan: free                  # sleeps after 15 idle minutes; the next visit wakes it in about a minute
+    region: virginia            # Render has no South American region; Neon's database is in us-east-1 too
+    branch: main
+    autoDeployTrigger: checksPass  # deploy a push to main only after CI passes
+    dockerCommand: jobagent serve --host 0.0.0.0 --master /etc/secrets/master.json
+    envVars:
+      - key: DATABASE_URL       # the Neon connection string
+        sync: false
+      - key: OPENAI_API_KEY     # chat, cover notes and search queries
+        sync: false
+      - key: APP_PASSWORD       # the dashboard login; without it the server refuses to start
+        sync: false
+      - key: LLM_PROVIDER
+        value: openai

@@ -12,15 +12,19 @@ from datetime import datetime
 from sqlalchemy import Engine, create_engine, delete, func, select
 from sqlalchemy.orm import Session
 
-from .db import ApplicationRow, EmbeddingRow, ExtractionRow, JobRow, RunRow, VerdictRow
+from .db import ApplicationRow, EmbeddingRow, ExtractionRow, JobRow, RunRow, VerdictRow, sqlalchemy_url
 from .models import Application, Extraction, Job, Selection, Verdict
 
 _EXTRACTION_FIELDS = list(Extraction.model_fields)
 
 
 def connect(database_url: str) -> Engine:
-    """`postgresql+psycopg://user:pass@host:port/db`. pool_pre_ping survives a restarted container."""
-    return create_engine(database_url, pool_pre_ping=True)
+    """`postgresql+psycopg://user:pass@host:port/db` (or plain `postgresql://`).
+
+    pool_pre_ping checks a connection before use, so a restarted container or a Neon database that scaled
+    to zero (it sleeps after 5 idle minutes) gives a fresh connection instead of an error.
+    """
+    return create_engine(sqlalchemy_url(database_url), pool_pre_ping=True)
 
 
 # ---- Job <-> rows -------------------------------------------------------------------------------

@@ -43,6 +43,9 @@ services:
       - ./watchlist.json:/app/watchlist.json:ro
       - ./master.json:/app/master.json:ro  # must exist (cp master.example.json master.json, then edit)
       - ./data:/app/data                   # drafted applications from `jobagent prepare`
+    # No password on your own machine: the port below is published on 127.0.0.1 only. The hosted version
+    # (Render) sets APP_PASSWORD instead, and `serve` refuses 0.0.0.0 without one unless given this flag.
+    command: ["jobagent", "serve", "--host", "0.0.0.0", "--insecure-no-password"]
     restart: unless-stopped
 
   demo:
@@ -57,7 +60,7 @@ services:
     # Load the sample postings through the real pipeline, then serve them with the example profile.
     command: >
       sh -c "jobagent run --fixture demo/issues.json --now 2026-11-27T12:00:00Z
-      && exec jobagent serve --host 0.0.0.0 --master master.example.json"
+      && exec jobagent serve --host 0.0.0.0 --master master.example.json --insecure-no-password"
 
 volumes:
   pgdata:

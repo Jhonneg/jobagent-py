@@ -215,3 +215,14 @@ def test_postgres_embeddings_are_idempotent_and_search_orders_by_meaning(pg_engi
     hits = repo.nearest(query, limit=2)
     assert [job_id for job_id, _ in hits] == ["node", "java"]
     assert hits[0][1] < hits[1][1]
+
+
+def test_plain_postgres_urls_use_psycopg3():
+    from jobagent.db import sqlalchemy_url
+
+    neon = "postgresql://u:p@ep-x.sa-east-1.aws.neon.tech/neondb?sslmode=require"
+    assert (
+        sqlalchemy_url(neon) == "postgresql+psycopg://u:p@ep-x.sa-east-1.aws.neon.tech/neondb?sslmode=require"
+    )
+    assert sqlalchemy_url("postgres://u@h/db") == "postgresql+psycopg://u@h/db"
+    assert sqlalchemy_url("postgresql+psycopg://u@h/db") == "postgresql+psycopg://u@h/db"

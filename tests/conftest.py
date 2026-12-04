@@ -7,6 +7,16 @@ from jobagent.loaders import load_config, load_master
 from jobagent.models import Config, Master
 
 
+@pytest.fixture(autouse=True)
+def no_real_dotenv(monkeypatch):
+    """Tests never read the project's .env: it points at the real database (and may hold real keys).
+
+    `main()` would otherwise load ./.env when a test forgets to chdir, and write fixture jobs into the real data.
+    Tests pass their settings through `main(env=...)` instead. (test_cli imports load_dotenv directly to test it.)
+    """
+    monkeypatch.setattr("jobagent.cli.load_dotenv", lambda *_args, **_kwargs: None)
+
+
 @pytest.fixture(scope="session")
 def config() -> Config:
     return load_config(ROOT / "config.json")

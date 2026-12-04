@@ -39,5 +39,6 @@ USER app
 ENV WEB_DIST=/app/web/dist
 EXPOSE 8000
 ENTRYPOINT ["entrypoint"]
-# 0.0.0.0 is the container's own network; compose publishes the port on 127.0.0.1 only.
+# 0.0.0.0 is the container's own network. The port comes from $PORT (Render sets it) or is 8000.
+# Without APP_PASSWORD this refuses to start: compose (local only) passes --insecure-no-password itself.
 CMD ["jobagent", "serve", "--host", "0.0.0.0"]

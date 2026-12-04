@@ -1,0 +1,38 @@
+# The daily run, on GitHub's machines, so it happens with his computer off (stage 7).
+# Collect new postings into the Neon database, post the new matches to Discord, then embed them for search.
+# It only reads public job feeds and writes to his own database and Discord channel. It never applies or sends anything.
+name: Daily run
+
+on:
+  schedule:
+    - cron: "0 11 * * *"  # 11:00 UTC = 08:00 in Brasília (UTC-3, no daylight saving). GitHub may start it late.
+  workflow_dispatch:      # a "Run workflow" button in the Actions tab, for testing
+
+concurrency:
+  group: daily-run        # never two runs at once (they would extract the same postings twice)
+  cancel-in-progress: false
+
+permissions:
+  contents: read          # the token can only read this repo
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20   # a stuck run stops here instead of using the free minutes
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+      DASHBOARD_URL: ${{ vars.DASHBOARD_URL }}  # not secret: the link at the top of the digest
+      GITHUB_TOKEN: ${{ github.token }}         # higher rate limit for the GitHub-issues sources
+      LLM_PROVIDER: openai
+    steps:
+      - uses: actions/checkout@v7               # config.json and watchlist.json come from the repo
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install .
+      - run: alembic upgrade head               # a no-op unless a new migration was pushed
+      - run: jobagent run --notify
+      - run: jobagent embed

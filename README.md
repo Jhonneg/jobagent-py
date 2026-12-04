@@ -5,7 +5,7 @@ with an LLM, drops what doesn't fit (stack, seniority, distance), and **prepares
 the ones that do. **It never applies for you**: you read every draft and send it yourself.
 
 Stack: Python 3.13, Pydantic, PostgreSQL + pgvector, SQLAlchemy + Alembic, pandas, FastAPI, LangChain (OpenAI),
-React + TypeScript, Docker Compose, GitHub Actions.
+React + TypeScript, Docker Compose, GitHub Actions; hosted on Neon + Render free tiers, daily digest on Discord.
 
 ![Matches](docs/screenshots/matches.png)
 
@@ -62,17 +62,11 @@ container, one port and no CORS. On start the container applies database migrati
 no rebuild. Every port is published on `127.0.0.1` only; the API has no login, so it must not face a network.
 After changing code: `docker compose up -d --build`.
 
-### Daily run
+### Run by hand
 
-`scripts/daily.sh` runs `jobagent run` then `jobagent embed` in a one-off container (also fine by hand). To run it
-every day at 08:00, add this line with `crontab -e` (use your own path):
-
-```
-0 8 * * * /home/you/job-agent-py/scripts/daily.sh >> /home/you/job-agent-py/data/daily.log 2>&1
-```
-
-Cron skips the run if the computer is off at 08:00; the next day's run catches up, because postings stay open.
-Cost per run is capped by `maxLlmCallsPerRun` in `config.json`; already-seen postings are never re-read.
+`scripts/daily.sh` runs `jobagent run` then `jobagent embed` in a one-off container. The scheduled daily run happens on
+GitHub instead (see "Hosted" below). Cost per run is capped by `maxLlmCallsPerRun` in `config.json`; already-seen
+postings are never re-read.
 
 ### Demo mode (no keys, no personal data)
 
@@ -89,6 +83,33 @@ CI runs this same container and checks every endpoint the dashboard uses.
 `.github/workflows/ci.yml` runs on every push: ruff, mypy (strict) and pytest with a pgvector service (so the
 database tests run too); the dashboard's typecheck, lint, tests and build; then builds the image, starts the demo
 and runs the smoke test against it. No secrets: everything is offline.
+
+## Hosted: daily run on GitHub, digest on Discord, dashboard on Render (stage 7)
+
+```
+GitHub Actions (08:00 BRT) --run + embed--> Neon Postgres <--- Render: API + dashboard (password)
+        \--- Discord webhook: "3 new matches today" ---> phone
+```
+
+All free tiers. The daily run (`.github/workflows/daily.yml`) runs on GitHub's machines, so the computer can be off.
+The digest is plain code, not AI: after the run, the passing jobs it added become one Discord message (nothing is
+sent on a day without new matches). Posting text cannot ping anyone or inject links (`notify.py`).
+
+One-time setup:
+1. **Neon**: create a project (Postgres 17, region US East, next to Render), copy the connection string. Then on your
+   machine: `DATABASE_URL=<neon url> alembic upgrade head` and copy your data:
+   `docker compose exec -T db sh -c 'pg_dump -U jobagent --data-only --exclude-table=alembic_version jobagent | psql "<neon url>"'`
+   (runs inside the db container, which has the Postgres tools; the local database stays as a backup).
+2. **Discord**: channel settings -> Integrations -> Webhooks -> New Webhook -> Copy Webhook URL.
+3. **GitHub**: repo -> Settings -> Secrets and variables -> Actions. Secrets: `DATABASE_URL`, `OPENAI_API_KEY`,
+   `DISCORD_WEBHOOK_URL`. Variable: `DASHBOARD_URL` (after step 4). Then Actions -> Daily run -> Run workflow.
+4. **Render**: New -> Blueprint -> this repo (`render.yaml`). Fill in `DATABASE_URL`, `OPENAI_API_KEY`, `APP_PASSWORD`;
+   add `master.json` as a Secret File. Pushes to `main` deploy after CI passes.
+
+Login: with `APP_PASSWORD` set, every page and endpoint asks for it (the browser's own login box, HTTP Basic auth over
+Render's HTTPS). `jobagent serve` refuses to listen on a network address without it; the local compose passes
+`--insecure-no-password` because it publishes on 127.0.0.1 only. Free-plan trade-offs: Render sleeps after 15 idle
+minutes (first visit ~1 min), Neon after 5; GitHub may start scheduled runs late.
 
 ## Develop without Docker
 
@@ -238,6 +259,7 @@ src/jobagent/
   agent.py       the LangChain agent: system prompt, call limits, token/cost accounting
   agent_tools.py the agent's five tools (thin wrappers; none can send anything)
   retrieval.py   recall@3 check of semantic search, per embedded-text variant
+  notify.py      the daily Discord digest (plain formatting, untrusted text neutralised)
   apply.py       fact selection, CV HTML, cover note, claim check
   llm.py http.py LLM providers (anthropic | openai | mock) over a small injectable HTTP client
   sources/       github issues, greenhouse/lever/ashby, gupy (disabled: its terms forbid aggregating)
@@ -247,7 +269,8 @@ web/             the React dashboard (see web/README.md)
 migrations/      Alembic migrations
 notebooks/       market_analysis.ipynb (saved without outputs)
 tests/           pytest, fixtures, fake HTTP (no network in tests)
-Dockerfile  docker-compose.yml  docker/entrypoint.sh  scripts/daily.sh  .github/workflows/ci.yml
+Dockerfile  docker-compose.yml  docker/entrypoint.sh  scripts/daily.sh  render.yaml
+.github/workflows/  ci.yml (every push)  daily.yml (08:00 run + digest)
 ```
 
 ## Known gaps
@@ -261,8 +284,8 @@ Dockerfile  docker-compose.yml  docker/entrypoint.sh  scripts/daily.sh  .github/
 ## What I'd improve next
 
 Real commute times instead of the hand-made table; de-duplicating the same job across sources; an English CV;
-logging LLM calls and cost per run to show on the dashboard; authentication before any network exposure; a larger
-sample dataset for a public demo.
+logging LLM calls and cost per run to show on the dashboard; real user accounts instead of one shared password; a
+larger sample dataset for a public demo.
 
 ## How it was built
 

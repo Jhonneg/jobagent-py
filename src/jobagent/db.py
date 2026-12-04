@@ -103,3 +103,14 @@ class RunRow(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     finished_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
+def sqlalchemy_url(url: str) -> str:
+    """Accept the plain `postgresql://...` URL that Neon (and most hosts) hand out.
+
+    SQLAlchemy reads a bare `postgresql://` as "use psycopg2", which is not installed; we use psycopg 3.
+    """
+    for prefix in ("postgresql://", "postgres://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix) :]
+    return url

@@ -1,6 +1,6 @@
 """Command line: collect and filter postings, list matches, prepare (never send) an application.
 
-python -m jobagent run [--fixture tests/fixtures/issues.json] [--now 2026-11-27T12:00:00Z]
+python -m jobagent run [--fixture tests/fixtures/issues.json] [--now 2026-11-27T12:00:00Z] [--notify]
 python -m jobagent list [--status pass|reject|all] [--limit 20]
 python -m jobagent prepare <job-id>
 python -m jobagent probe <company-slug>
@@ -102,6 +102,9 @@ def _parser() -> argparse.ArgumentParser:
     run = sub.add_parser("run", parents=[common], help="collect, extract, filter and store postings")
     run.add_argument("--fixture", help="read postings from a GitHub-issues JSON file instead of the network")
     run.add_argument("--now", help="pretend it is this ISO date (for fixtures only)")
+    run.add_argument(
+        "--notify", action="store_true", help="post new matches to Discord ($DISCORD_WEBHOOK_URL), if any"
+    )
 
     lst = sub.add_parser("list", parents=[common], help="show stored jobs, best score first")
     lst.add_argument("--status", choices=["pass", "reject", "all"], default="pass")
@@ -142,9 +145,14 @@ def _parser() -> argparse.ArgumentParser:
     serve = sub.add_parser(
         "serve", parents=[common], help="start the API and dashboard on 127.0.0.1 (docs at /docs)"
     )
-    serve.add_argument("--port", type=int, default=8000)
+    serve.add_argument("--port", type=int, default=None, help="default: $PORT (set by Render) or 8000")
     serve.add_argument(
-        "--host", default="127.0.0.1", help="use 0.0.0.0 only inside a container (there is no login)"
+        "--host", default="127.0.0.1", help="0.0.0.0 needs APP_PASSWORD (or --insecure-no-password)"
+    )
+    serve.add_argument(
+        "--insecure-no-password",
+        action="store_true",
+        help="allow a network address without APP_PASSWORD (Docker on your machine, published on 127.0.0.1)",
     )
     serve.add_argument("--web", default=None, help="built dashboard folder (default: $WEB_DIST or web/dist)")
     return parser
@@ -223,6 +231,28 @@ def _chat(args: argparse.Namespace, env: Mapping[str, str], chat_model: Any, log
     return 0
 
 
+def _notify(
+    jobs: list[Job], *, known_before: set[str], env: Mapping[str, str], http: HttpClient, log: Any
+) -> None:
+    """The Discord digest after a run. A failure is only logged: the jobs are already stored and on the dashboard."""
+    from .notify import digest, new_matches, send_discord
+
+    url = env.get("DISCORD_WEBHOOK_URL")
+    if not url:
+        log("--notify: DISCORD_WEBHOOK_URL is not set, nothing sent.")
+        return
+    matches = new_matches(jobs, known_before)
+    messages = digest(matches, env.get("DASHBOARD_URL"))
+    if not messages:
+        log("No new matches today: nothing sent.")
+        return
+    try:
+        send_discord(url, messages, http)
+        log(f"Sent the digest to Discord: {len(matches)} new matches in {len(messages)} message(s).")
+    except Exception as err:  # noqa: BLE001 - a failed notification must not fail the run
+        log(f"Could not send the Discord digest ({err}). The jobs are saved; see the dashboard.")
+
+
 def main(
     argv: Sequence[str] | None = None,
     *,
@@ -253,11 +283,12 @@ def main(
         serve(
             env,
             host=args.host,
-            port=args.port,
+            port=args.port or int(env.get("PORT") or 8000),
             data_file=data_file,
             master=Path(args.master),
             config=Path(args.config),
             web_dist=Path(args.web or env.get("WEB_DIST") or "web/dist"),
+            allow_no_password=args.insecure_no_password,
         )
         return 0
 
@@ -271,7 +302,8 @@ def main(
     if args.command == "run":
         now = parse_dt(args.now) if args.now else utcnow()
         postings = _collect(args, env, http, log)
-        before = len(repo.all())
+        known_before = {j.id for j in repo.all()}  # for --notify: what is new after the run
+        before = len(known_before)
         try:
             stats = process_postings(
                 postings,
@@ -288,6 +320,8 @@ def main(
             return 130
         repo.save()
         print(stats.model_dump_json())
+        if args.notify:
+            _notify(repo.all(), known_before=known_before, env=env, http=http, log=log)
         return 0
 
     if args.command == "list":

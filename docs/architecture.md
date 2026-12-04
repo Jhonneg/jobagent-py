@@ -115,11 +115,25 @@ for server state, React Router 8, Recharts, oxlint. One backend, one frontend; t
 - CI (`.github/workflows/ci.yml`): ruff, mypy, pytest with a pgvector service; dashboard typecheck/lint/test/build;
   build the image, start `demo`, run `web/scripts/smoke.mjs`. No secrets.
 
+## Hosting `[built, not yet deployed]` stage 7, free tiers
+- **Daily run:** `.github/workflows/daily.yml`, cron `0 11 * * *` (08:00 BRT) + manual trigger; `pip install .`,
+  `alembic upgrade head`, `jobagent run --notify`, `jobagent embed`. Secrets: `DATABASE_URL`, `OPENAI_API_KEY`,
+  `DISCORD_WEBHOOK_URL`; variable `DASHBOARD_URL`. `concurrency` prevents overlapping runs; 20-minute timeout.
+- **Database:** Neon free Postgres (pgvector). `connect()` uses `pool_pre_ping` (Neon sleeps after 5 idle minutes) and
+  accepts plain `postgresql://` URLs. The local compose `db` keeps a backup copy and serves the tests.
+- **Digest:** `notify.py`. `new_matches(jobs, known_before)`: passing jobs whose id was not stored before the run.
+  `digest()`: one header plus a line per job, split under 2,000 characters; untrusted text escaped, URLs in titles
+  broken, only https links (in `<...>` so Discord adds no preview). `send_discord()`: `allowed_mentions: {parse: []}`.
+  A failed send is logged; the run still succeeds.
+- **Dashboard:** Render free web service from `render.yaml` (Docker, `virginia`, deploy after CI passes). `master.json`
+  as a Render Secret File at `/etc/secrets/master.json`. `APP_PASSWORD` turns on HTTP Basic auth for every route
+  (middleware in `create_app`, `secrets.compare_digest`); `serve` refuses a non-local host without it.
+
 ## Security and privacy `[decided]` unless noted
 - Never send contact details to the LLM (`build_cover_prompt` is tested for this). Treat posting text and LLM output as untrusted.
 - HTML-escape all dynamic text; render only `https://` links.
 - `.env`, `data/`, generated applications and `master.json` must not be committed to a public repo. Add a `master.example.json` for the public repo.
-- API and database listen on localhost only.
+- Locally, API and database listen on localhost only. Hosted (stage 7), every route needs `APP_PASSWORD` over HTTPS.
 
 ## Cost guards `[decided]`
 `maxLlmCallsPerRun`; cache extractions (never pay twice for the same posting); cheap model for extraction, better model only for drafting;

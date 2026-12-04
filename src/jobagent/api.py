@@ -10,21 +10,26 @@ Everything an endpoint needs (storage, LLM, embedder, file paths) comes in one `
 It also serves the built React dashboard (web/dist) when it exists, so one server and one port do everything
 (stage 6). The Vite dev server (npm run dev) still works on its own port through CORS.
 
-It listens on 127.0.0.1 only and has no login: add authentication before ever exposing it to a network.
-(In Docker it binds 0.0.0.0 inside the container, and compose publishes the port on 127.0.0.1 only.)
+Login: when APP_PASSWORD is set (the hosted version, stage 7), every route asks for it with HTTP Basic
+auth: the browser shows its own login box once, then sends the password with every request, so the
+dashboard code is unchanged. Without a password it must stay local: `serve` refuses a network address
+unless told it is only published locally.
 Job ids contain "/" and "#" (e.g. github:backend-br/vagas#123): send "#" as %23 in URLs.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+import base64
+import binascii
+import secrets
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, Literal, Protocol
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Response
 
 from .api_models import (
     ChatReply,
@@ -68,6 +73,7 @@ class ApiDeps:
     agent: JobAgent | None = None  # None: /chat answers 409
     my_stack: list[str] = field(default_factory=list)  # config.json profile.stack, for /stats/missing-skills
     web_dist: Path | None = None  # the built dashboard (npm run build); None: API only
+    password: str | None = None  # APP_PASSWORD; None: no login (local use only)
 
 
 def deps_from_env(env: Mapping[str, str], *, data_file: Path, master: Path) -> ApiDeps:
@@ -149,6 +155,8 @@ def create_app(deps: ApiDeps) -> FastAPI:
         version="0.3.0",
     )
     app.state.deps = deps
+    if deps.password:
+        require_password(app, deps.password)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[DEV_FRONTEND],
@@ -303,6 +311,36 @@ def create_app(deps: ApiDeps) -> FastAPI:
     return app
 
 
+def password_matches(header: str | None, password: str) -> bool:
+    """Checks an `Authorization: Basic base64(user:password)` header.
+
+    Any user name works; only the password counts.
+    """
+    scheme, _, encoded = (header or "").partition(" ")
+    if scheme.lower() != "basic":
+        return False
+    try:
+        _user, _, given = base64.b64decode(encoded, validate=True).decode("utf-8").partition(":")
+    except (binascii.Error, UnicodeDecodeError):
+        return False
+    # compare_digest takes the same time whatever the input, so timing cannot reveal the password bit by bit.
+    return secrets.compare_digest(given.encode(), password.encode())
+
+
+def require_password(app: FastAPI, password: str) -> None:
+    """Every request (API, dashboard, /docs) needs the password. Over HTTPS only: Render provides it."""
+
+    @app.middleware("http")
+    async def check(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
+        if password_matches(request.headers.get("authorization"), password):
+            return await call_next(request)
+        return PlainTextResponse(
+            "Password required.",
+            status_code=401,
+            headers={"WWW-Authenticate": 'Basic realm="job-agent", charset="UTF-8"'},  # the browser login box
+        )
+
+
 def mount_dashboard(app: FastAPI, dist: Path) -> None:
     """Serve the React dashboard from the same server: one container, same origin, so no CORS needed.
 
@@ -330,10 +368,20 @@ def serve(
     master: Path,
     config: Path,
     web_dist: Path | None = None,
+    allow_no_password: bool = False,
 ) -> None:
     import uvicorn
 
+    password = env.get("APP_PASSWORD") or None
+    local = host in ("127.0.0.1", "localhost", "::1")
+    if not (local or password or allow_no_password):
+        # Fail closed: a network address without a password would put his data and OpenAI budget online.
+        raise SystemExit(
+            f"Refusing to listen on {host} without APP_PASSWORD. Set it, or (Docker on your own machine "
+            "only, port published on 127.0.0.1) pass --insecure-no-password."
+        )
     deps = deps_from_env(env, data_file=data_file, master=master)
+    deps.password = password
     deps.my_stack = load_config(config).profile.stack
     if web_dist is not None and (web_dist / "index.html").is_file():
         deps.web_dist = web_dist

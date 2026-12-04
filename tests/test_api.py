@@ -262,3 +262,52 @@ def test_dashboard_never_serves_files_outside_dist(dashboard_client):
 
 def test_without_a_build_there_is_no_dashboard(client):
     assert client.get("/").status_code == 404
+
+
+# ---- stage 7: one password (HTTP Basic auth) when hosted -------------------------------------------
+
+
+@pytest.fixture
+def locked_client(repo, tmp_path) -> TestClient:
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text("<html>dashboard</html>")
+    return TestClient(create_app(ApiDeps(repo=repo, master_path=MASTER, web_dist=dist, password="s3cret")))
+
+
+def test_every_route_needs_the_password(locked_client):
+    for method, path in [("get", "/health"), ("get", "/jobs"), ("get", "/"), ("get", "/stats"),
+                         ("get", "/docs"), ("get", "/openapi.json"), ("post", f"{JOB1_URL}/prepare"),
+                         ("post", "/chat")]:  # fmt: skip
+        res = getattr(locked_client, method)(path)
+        assert res.status_code == 401, path
+        assert res.headers["www-authenticate"].startswith("Basic")  # makes the browser show its login box
+
+
+def test_the_right_password_opens_api_and_dashboard(locked_client):
+    auth = ("any-user", "s3cret")
+    assert locked_client.get("/health", auth=auth).json()["status"] == "ok"
+    assert locked_client.get("/stats", auth=auth).text == "<html>dashboard</html>"
+
+
+def test_wrong_or_malformed_credentials_are_refused(locked_client):
+    assert locked_client.get("/health", auth=("u", "S3CRET")).status_code == 401
+    for header in (
+        "Basic !!!not-base64",
+        "Bearer s3cret",
+        "Basic " + "czNjcmV0",
+    ):  # last: "s3cret" without ":"
+        assert locked_client.get("/health", headers={"authorization": header}).status_code == 401, header
+
+
+def test_serve_refuses_a_network_address_without_a_password(tmp_path):
+    from jobagent.api import serve
+
+    kwargs = {
+        "port": 8000,
+        "data_file": tmp_path / "jobs.json",
+        "master": MASTER,
+        "config": ROOT / "config.json",
+    }
+    with pytest.raises(SystemExit, match="APP_PASSWORD"):
+        serve({}, host="0.0.0.0", **kwargs)
