@@ -1,0 +1,5 @@
+/* Tailwind CSS 4 + daisyUI 5 with the "coffee" theme (his choice). */
+@import "tailwindcss";
+@plugin "daisyui" {
+  themes: coffee --default;
+}

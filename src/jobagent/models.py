@@ -134,6 +134,15 @@ class Master(_FileModel):
 # ---- records we create -------------------------------------------------------------------------
 
 
+class _Record(BaseModel):
+    """Base for records we create and return from the API.
+
+    Fields with defaults are always present in what we send, so the API schema marks them required:
+    the dashboard's generated types then need no `undefined` checks."""
+
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+
 class Posting(BaseModel):
     """A job posting as collected from a source, before any filtering."""
 
@@ -149,7 +158,7 @@ class Posting(BaseModel):
     workplace: Workplace | None = None
 
 
-class Extraction(BaseModel):
+class Extraction(_Record):
     """What the LLM (or the offline heuristic) understood from a posting. Always validated."""
 
     is_developer_role: bool = True
@@ -166,7 +175,7 @@ class Extraction(BaseModel):
     salary: str | None = None
 
 
-class Verdict(BaseModel):
+class Verdict(_Record):
     status: Literal["pass", "reject"]
     reasons: list[str] = Field(default_factory=list)
     flags: list[str] = Field(default_factory=list)
@@ -175,7 +184,7 @@ class Verdict(BaseModel):
     overlap: list[str] = Field(default_factory=list)
 
 
-class Selection(BaseModel):
+class Selection(_Record):
     """Which true facts from master.json a given job should see."""
 
     variant: Literal["backend", "fullstack", "ai"]
@@ -184,7 +193,7 @@ class Selection(BaseModel):
     matched_tech: list[str] = Field(default_factory=list)
 
 
-class Application(BaseModel):
+class Application(_Record):
     generated_at: datetime
     lang: Literal["en", "pt"]
     used_llm: bool
@@ -193,7 +202,7 @@ class Application(BaseModel):
     warnings: list[str] = Field(default_factory=list)
 
 
-class Job(BaseModel):
+class Job(_Record):
     """A posting we kept, with what we learned about it."""
 
     id: str

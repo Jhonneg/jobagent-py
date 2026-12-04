@@ -98,12 +98,21 @@ def build_tools(ctx: ToolContext) -> list[BaseTool]:
         return {"method": "semantic", "jobs": found[:limit]}
 
     @tool
-    def recent_matches(days: int = 7, limit: int = 10) -> dict[str, Any]:
-        """Jobs that passed his rules and were posted in the last `days` days, best score first."""
+    def recent_matches(days: int = 30, mode: str | None = None, limit: int = 10) -> dict[str, Any]:
+        """Jobs that passed his rules, best score first, posted in the last `days` days
+        (default 30, the whole stored window). mode filters by work mode: "remote", "hybrid" or "onsite".
+        Use it for "what's new", "which matches are remote", and similar listing questions."""
         days, limit = max(1, min(days, 60)), max(1, min(limit, 20))
+        if mode not in (None, "remote", "hybrid", "onsite"):
+            return {"error": f"unknown mode {mode!r}; use remote, hybrid or onsite"}
         since = ctx.now() - timedelta(days=days)
-        jobs = [j for j in filter_jobs(ctx.repo.all(), status="pass") if j.posted_at >= since]
-        return {"days": days, "count": len(jobs), "jobs": [_brief(j) for j in jobs[:limit]]}
+        jobs = [
+            j
+            for j in filter_jobs(ctx.repo.all(), status="pass")
+            if j.posted_at >= since
+            and (mode is None or (j.extracted is not None and j.extracted.mode == mode))
+        ]
+        return {"days": days, "mode": mode, "count": len(jobs), "jobs": [_brief(j) for j in jobs[:limit]]}
 
     @tool
     def market_stats(metric: str) -> dict[str, Any]:
@@ -126,11 +135,11 @@ def build_tools(ctx: ToolContext) -> list[BaseTool]:
                 "postings": len(df),
             }
         if metric in ("top_skills", "missing_skills"):
-            counts = analytics.top_skills(df, 40)
             if metric == "missing_skills":
-                mine = {norm_stack(s) for s in ctx.my_stack}
-                counts = counts[[skill not in mine for skill in counts.index]]
-            values = {str(k): int(v) for k, v in counts.head(15).items()}
+                counts = analytics.missing_skills(df, ctx.my_stack)
+            else:
+                counts = analytics.top_skills(df, 15)
+            values = {str(k): int(v) for k, v in counts.items()}
             return {"metric": metric, "unit": "postings", "out_of": read, "values": values}
         if metric == "work_mode":
             shares = analytics.mode_share(df)

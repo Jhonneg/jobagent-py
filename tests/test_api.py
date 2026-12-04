@@ -200,3 +200,24 @@ def test_api_on_postgres_with_search(pg_engine, config):
     hits = client.get("/search", params={"q": "java spring oracle", "limit": 1}).json()
     assert hits[0]["job"]["id"] == "github:fixture/vagas#5"
     assert embedding_text(repo.get(JOB1))  # the stored job still has its text
+
+
+def test_missing_skills_endpoint_leaves_out_his_stack(repo):
+    from jobagent.loaders import load_config
+
+    stack = load_config(ROOT / "config.json").profile.stack
+    client = TestClient(create_app(ApiDeps(repo=repo, master_path=MASTER, my_stack=stack)))
+    missing = {s["skill"]: s["count"] for s in client.get("/stats/missing-skills").json()}
+    assert missing == {"java": 1}  # the fixture's other skills (node.js, react, ...) are all in his stack
+
+
+def test_openapi_command_prints_the_schema_without_a_database(tmp_path, monkeypatch, capsys):
+    import json
+
+    from jobagent.cli import main
+
+    monkeypatch.chdir(tmp_path)
+    assert main(["openapi", "--master", str(MASTER)], env={}) == 0
+    schema = json.loads(capsys.readouterr().out)
+    assert "/stats/missing-skills" in schema["paths"]
+    assert "JobSummary" in schema["components"]["schemas"]

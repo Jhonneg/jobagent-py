@@ -27,7 +27,7 @@ magic, and say why when you choose a pattern.
 5. Don't send his contact details to the LLM (`build_cover_prompt` is tested for this).
 6. `master.json` holds his real contact details and is git-ignored. Tests use `master.example.json` (same facts, fake contact details); keep the two in step when the facts change.
 
-## Current state: stage 4 done (2026-12-02)
+## Current state: stage 5 done (2026-12-02)
 Stage 1: ported from a working JavaScript v0 with identical behaviour; Pydantic v2, stdlib `urllib` behind an injectable
 `HttpClient`, argparse CLI. Stage 2: PostgreSQL 17 + pgvector in Docker Compose (127.0.0.1:5433), SQLAlchemy 2.0 tables in
 `db.py`, one Alembic migration, `PostgresRepository` (chosen when `DATABASE_URL` is set, otherwise the JSON file),
@@ -41,14 +41,19 @@ Stage 4: LangChain 1.x agent (`agent.py`, `create_agent` + `ToolCallLimitMiddlew
 with five tools in `agent_tools.py` (`search_postings`, `recent_matches`, `market_stats` allow-list incl. `missing_skills`,
 `score_match`, `draft_application`); `jobagent chat` and `POST /chat`. Retrieval check (`retrieval.py`,
 `jobagent retrieval-check`, 26 questions): recall@3 0.97 for the short embedded text vs 0.91 with body, so
-`embedding_text` now has no body. Budget US$5/month (he said). See the README for commands and layout.
+`embedding_text` now has no body. Budget US$5/month (he said).
+Stage 5: React dashboard in `web/` (Vite, TypeScript 5.9, Tailwind 4 + daisyUI 5 coffee theme, TanStack Query, React
+Router 8, Recharts; oxlint). Pages: Matches, Saved, Rejected, Dismissed, job page (prepare + warnings + sandboxed CV),
+Stats, Chat. API types generated from OpenAPI (`jobagent openapi`, `npm run gen:api`). New endpoint
+`/stats/missing-skills`. Verified against his real data (smoke test + screenshots in docs/screenshots). See the README.
 
 Checks, all green at hand-off. Run them before and after every change:
 ```
-pytest            # 85 pass offline, 8 Postgres tests skipped
-TEST_DATABASE_URL=postgresql+psycopg://jobagent:jobagent@localhost:5433/jobagent_test pytest   # all 93 (db container up)
+pytest            # 87 pass offline, 8 Postgres tests skipped
+TEST_DATABASE_URL=postgresql+psycopg://jobagent:jobagent@localhost:5433/jobagent_test pytest   # all 95 (db container up)
 ruff check . && ruff format --check .
 mypy src          # strict
+cd web && npm run typecheck && npm run lint && npm test   # 7 component tests; `npm run test:smoke` needs `jobagent serve`
 ```
 
 ## Decisions already made with the user (do not re-ask)
@@ -59,8 +64,7 @@ mypy src          # strict
 - **Hosting:** local Docker Compose only. He does not want to risk AWS costs; maybe later. A public demo, if any, uses sample data and the mock LLM, never his real profile or keys.
 - **Cost guards:** `maxLlmCallsPerRun`, cache extraction results, cheap model for extraction, a monthly spend limit on the provider account.
 
-## Remaining stages (summary; the detailed plan lives in `docs/stages.md`; stages 1 to 4 are DONE)
-5. **React dashboard**: Matches / Saved / Rejected (with reasons) / Dismissed, stats page, chat panel, approval queue, CV preview.
+## Remaining stages (summary; the detailed plan lives in `docs/stages.md`; stages 1 to 5 are DONE)
 6. **Ship it**: Dockerfiles, full compose, GitHub Actions CI (ruff, mypy, pytest, compose smoke test), README with architecture diagram and screenshots, optional PDF/DOCX CV output.
 
 ## End-of-stage protocol
@@ -82,6 +86,11 @@ do this without being asked:
 - Agent tool results must say their units: in the first real run gpt-4o-mini reported a count (23 postings) as "23%" and claimed he lacked AWS (he has it). Fixed by labelled units and a `missing_skills` metric; keep tool outputs explicit.
 - LangChain's built-in fake chat models do not implement `bind_tools`; tests use a small `ScriptedModel` subclass. Middleware generics need `list[Any]` under strict mypy.
 - When a limit middleware stops the agent, LangChain's own message would be shown; `JobAgent.ask` replaces it with a plain sentence.
+- Frontend: openapi-typescript 7 requires TypeScript 5, so `web/` pins TypeScript ~5.9 (the Vite template shipped 7) and sets `"strict": true` (5.x does not default to it). The template ships oxlint, kept instead of ESLint; `npm run lint` uses `--deny-warnings` (oxlint exits 0 on warnings otherwise).
+- Response models inherit `_Record` (`json_schema_serialization_defaults_required=True`) so defaulted fields are required in the OpenAPI schema and the generated TS types need no `undefined` checks.
+- Recharts' grow-in animation left bars at zero in headless screenshots; bars are drawn without animation. Long axis labels need `interval={0}` and horizontal bars.
+- `npm run build` warns the JS bundle is 726 KB (> 500 KB), mostly Recharts. Harmless locally; lazy-load the Stats page (`React.lazy`) if it matters.
+- Live agent check found `recent_matches` missed an older remote match (7-day default, no mode filter): it now defaults to 30 days and takes `mode`.
 - Most extracted jobs are in São Paulo city, rated ~75 min in the commute table (a guess): that one number decides most verdicts. Ask him to measure real commutes, then `jobagent reevaluate`.
 - `source_runs` (per-source fetch log) was not built; runs stay CLI-only (he said), and `/health` reports `last_run`.
 - API job ids contain "/" and "#": routes use `{job_id:path}` and clients must send "#" as %23. Specific routes (`/cv`, `/state`, `/prepare`) are declared before `GET /jobs/{job_id:path}` on purpose.

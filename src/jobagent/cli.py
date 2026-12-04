@@ -137,6 +137,8 @@ def _parser() -> argparse.ArgumentParser:
     )
     check.add_argument("--questions", default="tests/retrieval/questions.json")
 
+    sub.add_parser("openapi", parents=[common], help="print the API's OpenAPI schema (the dashboard's types)")
+
     serve = sub.add_parser("serve", parents=[common], help="start the HTTP API on 127.0.0.1 (docs at /docs)")
     serve.add_argument("--port", type=int, default=8000)
     return parser
@@ -230,6 +232,14 @@ def main(
 
     def log(message: str) -> None:
         print(message, file=sys.stderr)
+
+    if args.command == "openapi":
+        from .api import ApiDeps, create_app
+        from .repository import InMemoryRepository
+
+        # The schema depends only on the routes, not on data: an empty app is enough, no database needed.
+        print(json.dumps(create_app(ApiDeps(InMemoryRepository(), Path(args.master))).openapi(), indent=1))
+        return 0
 
     if args.command == "serve":
         from .api import serve  # FastAPI and uvicorn load only for this command

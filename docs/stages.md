@@ -58,41 +58,53 @@ short text and his jobs re-embedded (15x fewer tokens). Tests: `tests/test_agent
 questions; budget US$5/month.
 
 ---
-## Stage 5: React dashboard (PLAN, questions answered 2026-12-02)
-**He can run:** `jobagent serve` in one terminal and `npm run dev` in `web/` in another, then open http://localhost:5173.
-
-Steps, in order:
-1. `web/`: Vite + React + TypeScript (Node 24 and npm 11 are installed on his machine). Strict TypeScript, ESLint.
-2. Typed API client: generate types from the API's OpenAPI schema (`openapi-typescript`, a dev tool) into
-   `web/src/api/schema.ts`, plus a ~50-line `fetch` wrapper. Regenerate with `npm run gen:api` when the API changes.
-   Server state with TanStack Query (caching, loading and error states, refetch after a mutation).
-3. Pages (React Router):
-   - **Matches**: passed jobs, best first; score, flags, mode, city, date; filters (mode, min score, text); Save / Dismiss.
-   - **Rejected**: with reasons, so he sees what to tune in `config.json`.
-   - **Saved** and **Dismissed**: the same list filtered by state; move a job back to "new".
-   - **Job detail**: extraction, verdict, link to the posting; "Prepare application" -> cover note + warnings
-     highlighted + CV preview (an `<iframe sandbox>` of `/jobs/{id}/cv`). This is the "approval queue": drafts he reviews.
-   - **Stats**: top skills, missing skills, work mode, commute bands, postings per week (from `/stats/*`).
-   - **Chat**: a conversation with the agent via `POST /chat`; shows which tools were used and the cost of each answer.
-4. Safety in the UI: React escapes text by default; no `dangerouslySetInnerHTML`; links only if they start with
-   `https://`; the CV in a sandboxed iframe (no scripts).
-5. API additions if needed (small, tested): `GET /stats/missing-skills` (reuse the agent tool's logic) so the Stats page
-   can show it.
-
-**Tests:** Vitest + React Testing Library with a mocked API: the list renders flags and reasons; Dismiss updates the
-state and the job leaves Matches; warnings are visible after Prepare; non-https links are not rendered; chat shows the
-tools used. One smoke test (`npm run test:smoke`) against a running `jobagent serve` with the fixture data.
-**Done when:** Python checks + `npm run lint`, `npm run typecheck`, `npm test` pass; README section "Dashboard" with a
-screenshot; he can use every page against his real data.
-
-**Answered 2026-12-02 (he said):** Recharts for charts; no per-job notes; all listed dependencies OK; styling with
-Tailwind CSS + daisyUI using daisyUI's built-in **coffee** theme.
+## Stage 5: DONE (2026-12-02). React dashboard
+**He can run:** `jobagent serve`, then `cd web && npm install && npm run dev` and open http://localhost:5173. README "Dashboard".
+Built: `web/` (Vite, React 19, TypeScript 5.9 strict, Tailwind 4 + daisyUI 5 coffee theme, TanStack Query, React Router 8,
+Recharts, oxlint), pages Matches / Saved / Rejected / Dismissed / job page / Stats / Chat, generated API types
+(`jobagent openapi` + `npm run gen:api`), `/stats/missing-skills` endpoint, `scripts/smoke.mjs`. Tests: 7 component tests
+(flags and reasons render, javascript: links never become links, dismiss removes the job and sends the PATCH, filters reach
+the API, prepare shows warnings and a sandboxed CV, chat shows tools and handles a missing key), 2 new API tests.
+Verified on his real data: smoke test passed, screenshots in `docs/screenshots/`.
+**Answered 2026-12-02:** Recharts; no notes; dependencies OK; Tailwind + daisyUI coffee theme. **Deviations (explained):**
+TypeScript 5.9 instead of 7 (openapi-typescript needs 5); oxlint (template default) instead of ESLint.
+**Learned:** Recharts animation leaves bars at zero in headless screenshots (disabled); the live agent missed an older
+remote match, so `recent_matches` now defaults to 30 days and filters by mode.
 
 ---
-## Stage 6: Ship it
-**He can run:** `docker compose up` and everything works; the README has screenshots and a diagram.
-Steps: Dockerfiles for api and web; full compose; GitHub Actions (ruff, mypy, pytest, compose smoke test, frontend build); a cron example for the daily run; `master.example.json`; a public-demo mode with sample postings and the mock LLM; README with architecture diagram, a "what I'd improve" section and an honest note about AI-assisted code; optional PDF/DOCX CV output.
-**Open questions (ask):** repo visibility; whether to deploy the public demo at all (watch costs).
+## Stage 6: Ship it (PLAN, waiting for his go)
+**He can run:** `docker compose up` and everything works (database, API, dashboard); a daily run from cron; CI on every push.
+
+Steps, in order:
+1. **API image** (`Dockerfile`): python:3.13-slim, `pip install .` (no dev extras), non-root user, `jobagent serve` bound to
+   0.0.0.0 *inside* the container only, published as `127.0.0.1:8000` on his machine (still local-only).
+2. **Dashboard**: build `web/` (`npm run build`) and serve the static files. Two options (question 1): FastAPI serves
+   `web/dist` at `/` (one container, no CORS, nothing new to explain), or a separate small nginx container.
+3. **Full compose**: `db`, `api` (waits for a healthy db, runs `alembic upgrade head` on start), dashboard; `.env` for secrets;
+   `master.json`, `config.json`, `watchlist.json` mounted read-only, so he edits them without rebuilding.
+4. **Daily run**: a documented cron line, e.g. `0 8 * * * cd ~/Work/job-agent-py && docker compose run --rm api sh -c
+   "jobagent run && jobagent embed"`, plus a `make`-free `scripts/daily.sh` he can also run by hand.
+5. **CI** (GitHub Actions, `.github/workflows/ci.yml`): ruff, mypy, pytest with a `pgvector/pgvector:pg17` service (all
+   integration tests), frontend typecheck / lint / test / build, and a compose smoke test (build images, `up`, `npm run
+   test:smoke` against fixture data with the mock LLM). No secrets needed: everything runs offline.
+6. **Demo mode**: `DEMO=1` loads the fixture postings and `master.example.json`, mock LLM and fake embeddings, so anyone can
+   try it without keys or his profile. Never his real data.
+7. **README**: an architecture diagram (Mermaid, renders on GitHub), "how it works" in five steps, screenshots, "what I'd
+   improve", and an honest note that the code was written with AI assistance and reviewed by him.
+8. **Before any public push** (only if he makes the repo public): move personal parts of `docs/context.md` out of git and
+   rewrite history (it is in earlier commits); check no secrets or personal data remain (`git log -p` scan).
+
+**Tests:** CI itself; a test that the API serves the dashboard's `index.html` (if option A); the compose smoke test.
+**Done when:** `docker compose up` works on a fresh clone with only `.env` and `master.json` added, CI is green on GitHub,
+and the README explains the project to a recruiter in two minutes.
+
+**Open questions (ask at the start):**
+1. Serve the dashboard from FastAPI (one container, recommended) or from a separate nginx container?
+2. Daily run: what time, and should it also embed new jobs (cheap) every time?
+3. PDF CV: is printing from the browser enough, or does he want a `jobagent cv --pdf` command (needs a PDF library,
+   e.g. WeasyPrint, which pulls in system packages)?
+4. Repo visibility: stay private, or prepare it to go public (then step 8 is required)? Deploy a public demo at all
+   (costs; the plan assumes no)?
 
 ---
 ## Backlog (not scheduled)

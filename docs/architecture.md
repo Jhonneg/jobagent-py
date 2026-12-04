@@ -1,6 +1,6 @@
 # Architecture
 
-**Status legend:** `[built]` exists and is tested (stages 1-4). `[decided]` agreed with Jhonne. `[proposed]` is Claude's
+**Status legend:** `[built]` exists and is tested (stages 1-5). `[decided]` agreed with Jhonne. `[proposed]` is Claude's
 design, to be confirmed with him when the stage starts. Do not treat `[proposed]` items as requirements.
 
 ## Data flow `[built]` for steps 1-9 (dashboard and agent still to come)
@@ -14,7 +14,7 @@ sources (GitHub issues, Greenhouse/Lever/Ashby, optional Gupy)
    -> 6 evaluate -> Verdict          filter.evaluate (hard rejects, flags, score 0-100)
    -> 7 store Job                    Repository: JSON file, or Postgres when DATABASE_URL is set
    -> 8 embed posting text           `jobagent embed`: OpenAI text-embedding-3-small into pgvector
-   -> 9 serve: CLI, HTTP API (`jobagent serve`), chat agent (`jobagent chat`, `POST /chat`); dashboard in stage 5
+   -> 9 serve: CLI, HTTP API (`jobagent serve`), chat agent (`jobagent chat`, `POST /chat`), React dashboard (`web/`)
 prepare (on demand): apply.select_for_job -> render_cv_html + cover note -> check_claims -> Application
 ```
 A posting whose extraction fails is **not stored**, so the next run retries it. Free checks always run before any LLM call.
@@ -67,7 +67,7 @@ A module-level `Deps` dependency hands it to each endpoint, so tests build the a
 - `POST /jobs/{id}/prepare`: `apply.draft_application`, stored on the job, never sent; returns the claim-check warnings.
 - `GET /jobs/{id}/cv`: the CV as HTML from the drafted selection (or a fresh `select_for_job`); everything escaped.
 - `GET /search?q=&status=&limit=`: embed the query, `nearest()` in pgvector, filter by status; 409 without database/embedder.
-- `GET /stats/skills`, `GET /stats/market`: the analytics.py numbers as JSON.
+- `GET /stats/skills`, `GET /stats/missing-skills` (stage 5), `GET /stats/market`: the analytics.py numbers as JSON.
 - Not built (he said): `POST /runs`/`GET /runs`. Collection stays `jobagent run` from the CLI or cron.
 CORS allows only `http://localhost:5173` (the stage 5 Vite dev server). OpenAPI at `/docs`, generated from `api_models.py`.
 
@@ -78,7 +78,7 @@ with `ToolCallLimitMiddleware(run_limit=6, exit_behavior="end")` and `ModelCallL
 answer, the tool calls made, tokens and estimated cost; history keeps only human/assistant text between questions.
 Tools (`agent_tools.py`, all read-only except `draft_application`, which only writes a draft):
 - `search_postings(query, only_matches, limit)`: semantic search (pgvector), keyword fallback without the database; 200-char snippets.
-- `recent_matches(days, limit)`: passed jobs posted in the last N days (added: "what's new" is not a search query).
+- `recent_matches(days=30, mode, limit)`: passed jobs posted in the last N days, optionally one work mode (added: "what's new" and "which are remote" are not search queries).
 - `market_stats(metric)`: allow-list `top_skills`, `missing_skills`, `work_mode`, `commute_bands`, `per_week`, `junior_share`; every result states its unit. No SQL from the model.
 - `score_match(job_id)`: verdict, reasons, flags, skills he has / is missing.
 - `draft_application(job_id)`: `apply.draft_application` (claim check included), saved, `sent: false`.
@@ -87,10 +87,16 @@ There is **no** tool that submits, emails, logs in, scrapes or writes outside th
 Retrieval check (`retrieval.py`, `jobagent retrieval-check`): 26 questions, recall@3 per embedded-text variant; the short
 structured text won (0.97 vs 0.91) and is what `embedding_text` uses now.
 
-## Frontend `[decided]` React, `[proposed]` details
-Vite + React + TypeScript talking to the FastAPI API (one frontend, one backend). Pages: Matches (sorted by score, flags visible),
-Rejected (with reasons, so he can tune `config.json`), Saved, Dismissed, Stats (charts), Chat (agent), Application preview (CV + cover + warnings).
-A plain charting library is enough. Escape everything that comes from postings; render only https links.
+## Frontend `[built]` in stage 5
+`web/`: Vite + React 19 + TypeScript 5.9 (strict), Tailwind CSS 4 + daisyUI 5 with the **coffee** theme (he said), TanStack Query
+for server state, React Router 8, Recharts, oxlint. One backend, one frontend; the dev server (localhost:5173) calls the API on
+127.0.0.1:8000 directly (CORS allows exactly that origin).
+- `src/api/schema.ts` is generated from the API (`jobagent openapi` -> `openapi.json` -> openapi-typescript; `npm run gen:api`);
+  `src/api/client.ts` is a ~70-line typed `fetch` wrapper; `src/api/hooks.ts` wraps it in TanStack Query hooks.
+- Pages: Matches (pass + new), Saved, Rejected (reasons), Dismissed (one `JobsPage` with a fixed query), job page (`/job?id=...`
+  because ids contain "/" and "#"; prepare application, warnings, CV in `<iframe sandbox="">`), Stats (Recharts), Chat.
+- Safety: React escapes text; no `dangerouslySetInnerHTML`; `safeUrl` renders only https links; sandboxed CV preview.
+- Tests: Vitest + Testing Library with a stubbed `fetch` (`src/test/utils.tsx`); `scripts/smoke.mjs` against a live API.
 
 ## Docker Compose `[decided]` local
 Services: `db` (a pgvector-enabled Postgres image such as `pgvector/pgvector`), `api` (FastAPI + the CLI), `web` (React build served by a
