@@ -1,5 +1,9 @@
-# Local database only. Start it with:  docker compose up -d db
-# Postgres with the pgvector extension, so normal data and embeddings live in one database.
+# Everything local. Start it with:  docker compose up -d   then open http://127.0.0.1:8000
+#   db    Postgres with the pgvector extension: normal data and embeddings in one database
+#   api   the API + the built dashboard + the CLI (docker compose run --rm api jobagent ...)
+#   demo  optional (docker compose --profile demo up demo): sample postings, example profile, mock LLM,
+#         no database and no keys; on http://127.0.0.1:8001. Never uses your real data.
+# Every port is published on 127.0.0.1 only: there is no login, so nothing is reachable from the network.
 services:
   db:
     image: pgvector/pgvector:pg17
@@ -8,7 +12,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-jobagent}  # local only; override in .env if you like
       POSTGRES_DB: jobagent
     ports:
-      - "127.0.0.1:5433:5432"  # localhost only; 5433 because 5432 is often taken by another Postgres
+      - "127.0.0.1:5433:5432"  # for jobagent/pytest on the host; 5433 because 5432 is often taken
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./docker/initdb:/docker-entrypoint-initdb.d:ro  # runs once, on the first start
@@ -17,6 +21,43 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+
+  api:
+    build: .
+    image: jobagent
+    depends_on:
+      db:
+        condition: service_healthy  # the entrypoint runs `alembic upgrade head`, which needs the db up
+    env_file:
+      - path: .env       # API keys and LLM settings
+        required: false
+    environment:
+      # Inside compose the database is the `db` service on its normal port (wins over DATABASE_URL in .env,
+      # which points at localhost:5433 for commands run on the host).
+      DATABASE_URL: postgresql+psycopg://jobagent:${POSTGRES_PASSWORD:-jobagent}@db:5432/jobagent
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      # Edited by hand, read at every command: change them without rebuilding the image.
+      - ./config.json:/app/config.json:ro
+      - ./watchlist.json:/app/watchlist.json:ro
+      - ./master.json:/app/master.json:ro  # must exist (cp master.example.json master.json, then edit)
+      - ./data:/app/data                   # drafted applications from `jobagent prepare`
+    restart: unless-stopped
+
+  demo:
+    profiles: ["demo"]  # not started by a plain `docker compose up`
+    build: .
+    image: jobagent
+    environment:
+      LLM_PROVIDER: mock          # keyword heuristic, no network, no cost
+      DATA_FILE: /tmp/demo-jobs.json  # a JSON file inside the container: thrown away with it
+    ports:
+      - "127.0.0.1:8001:8000"
+    # Load the sample postings through the real pipeline, then serve them with the example profile.
+    command: >
+      sh -c "jobagent run --fixture demo/issues.json --now 2026-11-27T12:00:00Z
+      && exec jobagent serve --host 0.0.0.0 --master master.example.json"
 
 volumes:
   pgdata:

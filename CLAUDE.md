@@ -27,7 +27,7 @@ magic, and say why when you choose a pattern.
 5. Don't send his contact details to the LLM (`build_cover_prompt` is tested for this).
 6. `master.json` holds his real contact details and is git-ignored. Tests use `master.example.json` (same facts, fake contact details); keep the two in step when the facts change.
 
-## Current state: stage 5 done (2026-12-02)
+## Current state: stage 6 built (2026-12-04), waiting for CI on GitHub and his cron line
 Stage 1: ported from a working JavaScript v0 with identical behaviour; Pydantic v2, stdlib `urllib` behind an injectable
 `HttpClient`, argparse CLI. Stage 2: PostgreSQL 17 + pgvector in Docker Compose (127.0.0.1:5433), SQLAlchemy 2.0 tables in
 `db.py`, one Alembic migration, `PostgresRepository` (chosen when `DATABASE_URL` is set, otherwise the JSON file),
@@ -46,14 +46,20 @@ Stage 5: React dashboard in `web/` (Vite, TypeScript 5.9, Tailwind 4 + daisyUI 5
 Router 8, Recharts; oxlint). Pages: Matches, Saved, Rejected, Dismissed, job page (prepare + warnings + sandboxed CV),
 Stats, Chat. API types generated from OpenAPI (`jobagent openapi`, `npm run gen:api`). New endpoint
 `/stats/missing-skills`. Verified against his real data (smoke test + screenshots in docs/screenshots). See the README.
+Stage 6: `Dockerfile` (node builds `web/dist`, python:3.13-slim runs API + CLI + dashboard, non-root, no secrets inside),
+`docker/entrypoint.sh` (migrations, then the command), compose `db` + `api` (127.0.0.1:8000) + `demo` profile (mock LLM,
+fixture, example profile, 127.0.0.1:8001), `scripts/daily.sh` (run + embed; cron at 08:00), `.github/workflows/ci.yml`.
+FastAPI serves the built dashboard (`mount_dashboard`). Run: `docker compose up -d`, open http://127.0.0.1:8000.
+Verified locally on his real data and from a clean copy (demo). CI has not run on GitHub yet (not pushed).
 
 Checks, all green at hand-off. Run them before and after every change:
 ```
-pytest            # 87 pass offline, 8 Postgres tests skipped
-TEST_DATABASE_URL=postgresql+psycopg://jobagent:jobagent@localhost:5433/jobagent_test pytest   # all 95 (db container up)
+pytest            # 91 pass offline, 8 Postgres tests skipped
+TEST_DATABASE_URL=postgresql+psycopg://jobagent:jobagent@localhost:5433/jobagent_test pytest   # all 99 (db container up)
 ruff check . && ruff format --check .
 mypy src          # strict
 cd web && npm run typecheck && npm run lint && npm test   # 7 component tests; `npm run test:smoke` needs `jobagent serve`
+docker compose --profile demo up -d --build demo && (cd web && API_URL=http://127.0.0.1:8001 npm run test:smoke)  # image
 ```
 
 ## Decisions already made with the user (do not re-ask)
@@ -64,8 +70,9 @@ cd web && npm run typecheck && npm run lint && npm test   # 7 component tests; `
 - **Hosting:** local Docker Compose only. He does not want to risk AWS costs; maybe later. A public demo, if any, uses sample data and the mock LLM, never his real profile or keys.
 - **Cost guards:** `maxLlmCallsPerRun`, cache extraction results, cheap model for extraction, a monthly spend limit on the provider account.
 
-## Remaining stages (summary; the detailed plan lives in `docs/stages.md`; stages 1 to 5 are DONE)
-6. **Ship it**: Dockerfiles, full compose, GitHub Actions CI (ruff, mypy, pytest, compose smoke test), README with architecture diagram and screenshots, optional PDF/DOCX CV output.
+## Remaining stages (the detailed plan lives in `docs/stages.md`; stages 1 to 5 are DONE, 6 is built)
+6. **Ship it**: built; done when CI is green on GitHub and his daily cron line is in place.
+7. **Public demo for LinkedIn** (later, only when he asks): larger made-up sample data, recording, repo clean-up, go public.
 
 ## End-of-stage protocol
 A stage is done only when: `pytest`, `ruff check .`, `ruff format --check .` and `mypy src` pass, the README says how to run
@@ -95,8 +102,14 @@ do this without being asked:
 - `source_runs` (per-source fetch log) was not built; runs stay CLI-only (he said), and `/health` reports `last_run`.
 - API job ids contain "/" and "#": routes use `{job_id:path}` and clients must send "#" as %23. Specific routes (`/cv`, `/state`, `/prepare`) are declared before `GET /jobs/{job_id:path}` on purpose.
 - With `from __future__ import annotations`, FastAPI dependency aliases (`Deps`) must be module-level, or FastAPI cannot resolve them and treats the parameter as a query string (every request 422s).
-- The API has no authentication; it binds 127.0.0.1 only. Add auth before any network exposure (stage 6 public demo).
+- The API has no authentication; it binds 127.0.0.1 only. Add auth before any network exposure (stage 7 public demo).
 - CV is Portuguese only. The same job from two sources is not de-duplicated. The "degree (you finish Dec 2026)" flag text is hard-coded.
+- Docker (stage 6): compose `environment:` wins over `env_file:`, so the container's `DATABASE_URL` (db:5432) overrides the
+  host one in `.env` (localhost:5433). `master.json` must exist before `docker compose up` or Docker creates a directory
+  in its place. The `demo` and `api` services share the `jobagent` image tag. The built dashboard uses `API_URL = ''`
+  (same origin); the dev server still calls 127.0.0.1:8000. No headless browser on his machine now: the stage 6 dashboard
+  check used curl + the smoke test, not screenshots.
+- Running all checks in one shell command once got the process killed (exit 137, likely memory) during mypy; run mypy alone.
 - `pip install -e ".[dev]"` works (tested 2026-12-02, Python 3.13) and gives the `jobagent` command.
 
 ## Conventions

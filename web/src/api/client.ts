@@ -17,7 +17,9 @@ export type ChatMessage = Schemas['ChatMessage']
 export type ChatReply = Schemas['ChatReply']
 export type JobsQuery = NonNullable<paths['/jobs']['get']['parameters']['query']>
 
-export const API_URL: string = import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8000'
+// Dev (npm run dev on :5173): call the API on :8000 directly (CORS allows it).
+// Built (npm run build): the API serves the dashboard itself, so requests go to the same origin ('').
+export const API_URL: string = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? 'http://127.0.0.1:8000' : '')
 
 export class ApiError extends Error {
   readonly status: number

@@ -1,0 +1,76 @@
+# Runs on every push and pull request. Needs no secrets: every test is offline (fakes, fixtures, mock LLM).
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    services:
+      # A throwaway Postgres with pgvector, so the integration tests run too (the test fixture creates
+      # the `vector` extension and the tables itself).
+      db:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: jobagent
+          POSTGRES_PASSWORD: jobagent
+          POSTGRES_DB: jobagent_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U jobagent -d jobagent_test"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://jobagent:jobagent@localhost:5432/jobagent_test
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -e ".[dev]"
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: mypy src
+      - run: pytest
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  # Build the real image and run the demo service (sample postings, mock LLM, no keys, no database),
+  # then check every endpoint the dashboard uses, and the dashboard itself.
+  compose-smoke:
+    runs-on: ubuntu-latest
+    needs: [python, web]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - run: docker compose --profile demo up -d --build demo
+      - name: Wait for the API
+        run: |
+          for i in $(seq 60); do curl -sf http://127.0.0.1:8001/health && exit 0; sleep 2; done
+          docker compose --profile demo logs demo; exit 1
+      - run: npm run test:smoke
+        working-directory: web
+        env:
+          API_URL: http://127.0.0.1:8001
+      - if: always()
+        run: docker compose --profile demo down

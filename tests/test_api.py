@@ -221,3 +221,44 @@ def test_openapi_command_prints_the_schema_without_a_database(tmp_path, monkeypa
     schema = json.loads(capsys.readouterr().out)
     assert "/stats/missing-skills" in schema["paths"]
     assert "JobSummary" in schema["components"]["schemas"]
+
+
+# ---- stage 6: the API also serves the built dashboard ------------------------------------------------
+
+
+@pytest.fixture
+def dashboard_client(repo, tmp_path) -> TestClient:
+    dist = tmp_path / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("<html>dashboard</html>")
+    (dist / "assets" / "app.js").write_text("console.log('app')")
+    (tmp_path / "secret.txt").write_text("outside dist")
+    return TestClient(create_app(ApiDeps(repo=repo, master_path=MASTER, web_dist=dist)))
+
+
+def test_dashboard_pages_and_assets_are_served(dashboard_client):
+    assert dashboard_client.get("/").text == "<html>dashboard</html>"
+    # a reload on a dashboard page gets index.html; React Router then picks the page
+    for page in ("/stats", "/saved", "/job?id=github:fixture/vagas%231"):
+        res = dashboard_client.get(page)
+        assert res.status_code == 200 and res.text == "<html>dashboard</html>", page
+    assert dashboard_client.get("/assets/app.js").text == "console.log('app')"
+
+
+def test_api_routes_win_over_the_dashboard(dashboard_client):
+    assert dashboard_client.get("/health").json()["status"] == "ok"
+    assert dashboard_client.get("/jobs").json()["total"] == 3
+    assert dashboard_client.get(JOB1_URL).json()["id"] == JOB1
+    assert dashboard_client.get("/jobs/nope%231").status_code == 404  # still a JSON 404, not index.html
+    assert dashboard_client.get("/openapi.json").json()["info"]["title"] == "job-agent API"
+    # the catch-all route is not part of the API schema, so the generated TypeScript types do not change
+    assert "/{path}" not in dashboard_client.get("/openapi.json").json()["paths"]
+
+
+def test_dashboard_never_serves_files_outside_dist(dashboard_client):
+    for path in ("/../secret.txt", "/%2e%2e/secret.txt", "/assets/..%2f..%2fsecret.txt"):
+        assert "outside dist" not in dashboard_client.get(path).text, path
+
+
+def test_without_a_build_there_is_no_dashboard(client):
+    assert client.get("/").status_code == 404

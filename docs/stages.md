@@ -72,39 +72,39 @@ TypeScript 5.9 instead of 7 (openapi-typescript needs 5); oxlint (template defau
 remote match, so `recent_matches` now defaults to 30 days and filters by mode.
 
 ---
-## Stage 6: Ship it (PLAN, waiting for his go)
-**He can run:** `docker compose up` and everything works (database, API, dashboard); a daily run from cron; CI on every push.
+## Stage 6: BUILT (2026-12-04). Ship it. Done once CI is green on GitHub and the cron line is installed
+**He can run:** `docker compose up -d` (database + API + dashboard on http://127.0.0.1:8000), `./scripts/daily.sh`
+(also from cron at 08:00), `docker compose --profile demo up -d --build demo` (http://127.0.0.1:8001). README "Run it with Docker".
+Built: `Dockerfile` (two stages: node:24-slim builds `web/dist`, python:3.13-slim runs it; non-root uid 1000; no dev
+extras; no `master.json`/`.env` inside, enforced by `.dockerignore`), `docker/entrypoint.sh` (`alembic upgrade head`
+when `DATABASE_URL` is set, then the command), compose services `api` (waits for a healthy db, config files mounted
+read-only, `data/` mounted for drafts, 127.0.0.1:8000) and `demo` (profile, JSON storage in the container, mock LLM,
+fixture + `master.example.json`, 127.0.0.1:8001), `scripts/daily.sh`, `.github/workflows/ci.yml` (python job with a
+pgvector service so all tests run; web job; compose smoke test of the demo container). FastAPI serves the built dashboard
+(`mount_dashboard`, a catch-all GET declared after every API route, hidden from OpenAPI, cannot leave `web/dist`);
+`jobagent serve --host/--web`; the built dashboard calls its own origin. README: how it works in five steps, Mermaid
+diagram, Docker/daily/demo/CI sections, what I'd improve, AI-assistance note.
+Tests: 4 new API tests (pages and assets served, API routes and JSON 404s win, no path traversal, no dashboard without a
+build); `smoke.mjs` also checks the dashboard. 99 Python tests (91 offline). Verified 2026-12-04: image builds, the real
+stack serves his 183 jobs from Postgres with search, a CLI command runs through the entrypoint, the port listens on
+127.0.0.1 only, and the demo built from a clean copy of the tracked files passes the smoke test.
+**Answered 2026-12-04:** FastAPI serves the dashboard; daily run 08:00 with embed; PDF = browser print; repo stays private
+for now, public demo wanted later for LinkedIn (step 8 below deferred until then).
+**Still to do (his steps):** push the branch so CI runs on GitHub (never run there yet: the workflow is checked only as
+YAML; action versions are the latest majors, v7); add the cron line (`crontab -e`, README "Daily run"); run
+`./scripts/daily.sh` once by hand (a real run: public feeds + capped LLM calls).
+**Deferred: before any public push** (only if he makes the repo public): move personal parts of `docs/context.md`
+out of git and rewrite history (it is in earlier commits); check the screenshots (they show his real job list) and that
+no secrets or personal data remain (`git log -p` scan).
 
-Steps, in order:
-1. **API image** (`Dockerfile`): python:3.13-slim, `pip install .` (no dev extras), non-root user, `jobagent serve` bound to
-   0.0.0.0 *inside* the container only, published as `127.0.0.1:8000` on his machine (still local-only).
-2. **Dashboard**: build `web/` (`npm run build`) and serve the static files. Two options (question 1): FastAPI serves
-   `web/dist` at `/` (one container, no CORS, nothing new to explain), or a separate small nginx container.
-3. **Full compose**: `db`, `api` (waits for a healthy db, runs `alembic upgrade head` on start), dashboard; `.env` for secrets;
-   `master.json`, `config.json`, `watchlist.json` mounted read-only, so he edits them without rebuilding.
-4. **Daily run**: a documented cron line, e.g. `0 8 * * * cd ~/Work/job-agent-py && docker compose run --rm api sh -c
-   "jobagent run && jobagent embed"`, plus a `make`-free `scripts/daily.sh` he can also run by hand.
-5. **CI** (GitHub Actions, `.github/workflows/ci.yml`): ruff, mypy, pytest with a `pgvector/pgvector:pg17` service (all
-   integration tests), frontend typecheck / lint / test / build, and a compose smoke test (build images, `up`, `npm run
-   test:smoke` against fixture data with the mock LLM). No secrets needed: everything runs offline.
-6. **Demo mode**: `DEMO=1` loads the fixture postings and `master.example.json`, mock LLM and fake embeddings, so anyone can
-   try it without keys or his profile. Never his real data.
-7. **README**: an architecture diagram (Mermaid, renders on GitHub), "how it works" in five steps, screenshots, "what I'd
-   improve", and an honest note that the code was written with AI assistance and reviewed by him.
-8. **Before any public push** (only if he makes the repo public): move personal parts of `docs/context.md` out of git and
-   rewrite history (it is in earlier commits); check no secrets or personal data remain (`git log -p` scan).
-
-**Tests:** CI itself; a test that the API serves the dashboard's `index.html` (if option A); the compose smoke test.
-**Done when:** `docker compose up` works on a fresh clone with only `.env` and `master.json` added, CI is green on GitHub,
-and the README explains the project to a recruiter in two minutes.
-
-**Open questions (ask at the start):**
-1. Serve the dashboard from FastAPI (one container, recommended) or from a separate nginx container?
-2. Daily run: what time, and should it also embed new jobs (cheap) every time?
-3. PDF CV: is printing from the browser enough, or does he want a `jobagent cv --pdf` command (needs a PDF library,
-   e.g. WeasyPrint, which pulls in system packages)?
-4. Repo visibility: stay private, or prepare it to go public (then step 8 is required)? Deploy a public demo at all
-   (costs; the plan assumes no)?
+---
+## Stage 7 (later, when he asks): public demo for LinkedIn
+Not started; the demo container is the base. Sketch: a larger sample dataset (~30 made-up postings from fictional
+companies, still run through the real pipeline with the mock LLM), screenshots and a short screen recording taken from the
+demo (never his real data), then the step 8 clean-up and making the repo public. Hosting a live demo would need
+authentication or a read-only mode and costs money; a recording plus the public repo may be enough.
+**Open questions (ask then):** host a live demo at all (where, what budget), or repo + recording only? Which features to
+show in the recording (chat needs an API key, so the demo would need a scripted or fake agent)?
 
 ---
 ## Backlog (not scheduled)

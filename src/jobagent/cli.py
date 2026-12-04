@@ -11,7 +11,7 @@ python -m jobagent reevaluate [--dry-run]                re-apply config.json ru
 python -m jobagent embed                                 embed new/changed jobs (OpenAI)
 python -m jobagent search "backend node remoto"          semantic search over embedded jobs
 python -m jobagent analyze                               market summary (pandas)
-python -m jobagent serve [--port 8000]                   HTTP API on 127.0.0.1, docs at /docs
+python -m jobagent serve [--port 8000]                   API + built dashboard on 127.0.0.1, docs at /docs
 python -m jobagent chat                                  talk to the agent about your jobs (OpenAI)
 python -m jobagent retrieval-check                       how well search finds the right jobs (recall@3)
 """
@@ -139,8 +139,14 @@ def _parser() -> argparse.ArgumentParser:
 
     sub.add_parser("openapi", parents=[common], help="print the API's OpenAPI schema (the dashboard's types)")
 
-    serve = sub.add_parser("serve", parents=[common], help="start the HTTP API on 127.0.0.1 (docs at /docs)")
+    serve = sub.add_parser(
+        "serve", parents=[common], help="start the API and dashboard on 127.0.0.1 (docs at /docs)"
+    )
     serve.add_argument("--port", type=int, default=8000)
+    serve.add_argument(
+        "--host", default="127.0.0.1", help="use 0.0.0.0 only inside a container (there is no login)"
+    )
+    serve.add_argument("--web", default=None, help="built dashboard folder (default: $WEB_DIST or web/dist)")
     return parser
 
 
@@ -244,7 +250,15 @@ def main(
     if args.command == "serve":
         from .api import serve  # FastAPI and uvicorn load only for this command
 
-        serve(env, port=args.port, data_file=data_file, master=Path(args.master), config=Path(args.config))
+        serve(
+            env,
+            host=args.host,
+            port=args.port,
+            data_file=data_file,
+            master=Path(args.master),
+            config=Path(args.config),
+            web_dist=Path(args.web or env.get("WEB_DIST") or "web/dist"),
+        )
         return 0
 
     if args.command == "probe":
