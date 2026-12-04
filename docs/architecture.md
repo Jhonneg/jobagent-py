@@ -115,7 +115,7 @@ for server state, React Router 8, Recharts, oxlint. One backend, one frontend; t
 - CI (`.github/workflows/ci.yml`): ruff, mypy, pytest with a pgvector service; dashboard typecheck/lint/test/build;
   build the image, start `demo`, run `web/scripts/smoke.mjs`. No secrets.
 
-## Hosting `[built, not yet deployed]` stage 7, free tiers
+## Hosting `[built]` stage 7, free tiers (deployed 2026-12-04)
 - **Daily run:** `.github/workflows/daily.yml`, cron `0 11 * * *` (08:00 BRT) + manual trigger; `pip install .`,
   `alembic upgrade head`, `jobagent run --notify`, `jobagent embed`. Secrets: `DATABASE_URL`, `OPENAI_API_KEY`,
   `DISCORD_WEBHOOK_URL`; variable `DASHBOARD_URL`. `concurrency` prevents overlapping runs; 20-minute timeout.

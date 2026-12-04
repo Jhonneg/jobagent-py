@@ -103,7 +103,8 @@ One-time setup:
    `docker compose exec -T -e NEON="$DATABASE_URL_UNPOOLED" db sh -c 'pg_dump -U jobagent --data-only --exclude-table=alembic_version jobagent | psql "$NEON" --single-transaction'`
    (runs inside the db container, which has the Postgres tools; the local database stays as a backup).
 2. **Discord**: channel settings -> Integrations -> Webhooks -> New Webhook -> Copy Webhook URL.
-3. **GitHub**: repo -> Settings -> Secrets and variables -> Actions. Secrets: `DATABASE_URL` (the *unpooled* Neon URL:
+3. **GitHub**: repo -> Settings -> Secrets and variables -> Actions. Paste values **without quotes** (`.env` has them).
+   Secrets: `DATABASE_URL` (the *unpooled* Neon URL:
    the run also applies migrations), `OPENAI_API_KEY`,
    `DISCORD_WEBHOOK_URL`. Variable: `DASHBOARD_URL` (after step 4). Then Actions -> Daily run -> Run workflow.
 4. **Render**: New -> Blueprint -> this repo (`render.yaml`). Fill in `DATABASE_URL` (the pooled Neon URL),
