@@ -226,3 +226,23 @@ def test_plain_postgres_urls_use_psycopg3():
     )
     assert sqlalchemy_url("postgres://u@h/db") == "postgresql+psycopg://u@h/db"
     assert sqlalchemy_url("postgresql+psycopg://u@h/db") == "postgresql+psycopg://u@h/db"
+    # copy-paste leftovers: quotes from .env and stray whitespace
+    assert (
+        sqlalchemy_url(' "postgresql://u:p@h/db?sslmode=require"\n')
+        == "postgresql+psycopg://u:p@h/db?sslmode=require"
+    )
+    assert sqlalchemy_url("'postgres://u@h/db'") == "postgresql+psycopg://u@h/db"
+
+
+def test_a_non_url_fails_without_showing_the_secret():
+    import pytest
+
+    from jobagent.db import sqlalchemy_url
+
+    for pasted in (
+        "DATABASE_URL_UNPOOLED=postgresql://u:SECRETPASS@h/db",
+        "psql 'postgresql://u:SECRETPASS@h/db'",
+    ):
+        with pytest.raises(ValueError) as err:
+            sqlalchemy_url(pasted)
+        assert "SECRETPASS" not in str(err.value)

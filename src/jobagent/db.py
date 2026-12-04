@@ -12,6 +12,7 @@ One table per thing we learn about a job, so each can change on its own:
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from typing import Any
 
@@ -109,7 +110,17 @@ def sqlalchemy_url(url: str) -> str:
     """Accept the plain `postgresql://...` URL that Neon (and most hosts) hand out.
 
     SQLAlchemy reads a bare `postgresql://` as "use psycopg2", which is not installed; we use psycopg 3.
+    Also forgives copy-paste leftovers: surrounding spaces and quotes (Neon writes the URL in quotes in .env,
+    and a GitHub secret keeps them if they are pasted along).
     """
+    url = url.strip()
+    if len(url) >= 2 and url[0] == url[-1] and url[0] in "\"'":
+        url = url[1:-1].strip()
+    if not re.match(r"[a-z][a-z0-9+]*://", url):  # e.g. pasted as "DATABASE_URL=..." or "psql '...'"
+        # Never print the URL itself: it holds the password. Four characters are enough to spot a mistake.
+        raise ValueError(
+            f"DATABASE_URL is not a database URL (it starts with {url[:4]!r}): paste only postgresql://..."
+        )
     for prefix in ("postgresql://", "postgres://"):
         if url.startswith(prefix):
             return "postgresql+psycopg://" + url[len(prefix) :]
