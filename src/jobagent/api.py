@@ -14,7 +14,7 @@ Job ids contain "/" and "#" (e.g. github:backend-br/vagas#123): send "#" as %23 
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, Literal, Protocol
 
@@ -62,6 +62,7 @@ class ApiDeps:
     embedder: Embedder | None = None  # None (or no vectors): /search answers 409
     vectors: VectorIndex | None = None
     agent: JobAgent | None = None  # None: /chat answers 409
+    my_stack: list[str] = field(default_factory=list)  # config.json profile.stack, for /stats/missing-skills
 
 
 def deps_from_env(env: Mapping[str, str], *, data_file: Path, master: Path) -> ApiDeps:
@@ -267,6 +268,14 @@ def create_app(deps: ApiDeps) -> FastAPI:
         counts = top_skills(jobs_frame(d.repo.all()), limit)
         return [SkillCount(skill=str(skill), count=int(n)) for skill, n in counts.items()]
 
+    @app.get("/stats/missing-skills")
+    def missing(d: Deps, limit: Annotated[int, Query(ge=1, le=50)] = 15) -> list[SkillCount]:
+        """The most requested technologies that are not in his stack (config.json)."""
+        from .analytics import jobs_frame, missing_skills
+
+        counts = missing_skills(jobs_frame(d.repo.all()), d.my_stack, limit)
+        return [SkillCount(skill=str(skill), count=int(n)) for skill, n in counts.items()]
+
     @app.get("/stats/market")
     def market(d: Deps) -> MarketStats:
         from .analytics import commute_bands, jobs_frame, junior_share, mode_share, postings_per_week
@@ -291,9 +300,10 @@ def serve(env: Mapping[str, str], *, port: int, data_file: Path, master: Path, c
     import uvicorn
 
     deps = deps_from_env(env, data_file=data_file, master=master)
+    deps.my_stack = load_config(config).profile.stack
     if env.get("OPENAI_API_KEY"):  # without a key the API still works; only /chat answers 409
         from .agent import JobAgent, make_chat_model
 
-        deps.agent = JobAgent(make_chat_model(env), tools_for(deps, load_config(config).profile.stack))
+        deps.agent = JobAgent(make_chat_model(env), tools_for(deps, deps.my_stack))
     # 127.0.0.1 only: there is no login, so the API must not be reachable from the network.
     uvicorn.run(create_app(deps), host="127.0.0.1", port=port)

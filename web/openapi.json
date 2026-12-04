@@ -1,0 +1,1426 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "job-agent API",
+  "description": "Stored junior developer postings: filter, review, draft applications. Sends nothing.",
+  "version": "0.3.0"
+ },
+ "paths": {
+  "/health": {
+   "get": {
+    "summary": "Health",
+    "operationId": "health_health_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Health"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/jobs": {
+   "get": {
+    "summary": "List Jobs",
+    "operationId": "list_jobs_jobs_get",
+    "parameters": [
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "pass",
+        "reject",
+        "all"
+       ],
+       "type": "string",
+       "default": "pass",
+       "title": "Status"
+      }
+     },
+     {
+      "name": "state",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "new",
+          "saved",
+          "dismissed"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "State"
+      }
+     },
+     {
+      "name": "mode",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "remote",
+          "hybrid",
+          "onsite",
+          "unknown"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Mode"
+      }
+     },
+     {
+      "name": "min_score",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 100,
+       "minimum": 0,
+       "default": 0,
+       "title": "Min Score"
+      }
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 100
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "text in the title or company",
+       "title": "Q"
+      },
+      "description": "text in the title or company"
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 200,
+       "minimum": 1,
+       "default": 50,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_JobSummary_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/jobs/{job_id}/cv": {
+   "get": {
+    "summary": "Cv",
+    "description": "The CV for this job as HTML (print it to PDF in the browser).\n\nUses the drafted application's selection when there is one, otherwise picks facts now (no LLM).",
+    "operationId": "cv_jobs__job_id__cv_get",
+    "parameters": [
+     {
+      "name": "job_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Job Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "text/html": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/jobs/{job_id}/state": {
+   "patch": {
+    "summary": "Change State",
+    "operationId": "change_state_jobs__job_id__state_patch",
+    "parameters": [
+     {
+      "name": "job_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Job Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StateChange"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Job"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/jobs/{job_id}/prepare": {
+   "post": {
+    "summary": "Prepare",
+    "description": "Draft a cover note and pick CV facts from master.json.\n\nThe draft is stored, never sent: read it, fix it and apply yourself.",
+    "operationId": "prepare_jobs__job_id__prepare_post",
+    "parameters": [
+     {
+      "name": "job_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Job Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Application"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/jobs/{job_id}": {
+   "get": {
+    "summary": "Get Job",
+    "operationId": "get_job_jobs__job_id__get",
+    "parameters": [
+     {
+      "name": "job_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Job Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Job"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/search": {
+   "get": {
+    "summary": "Search",
+    "operationId": "search_search_get",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 2,
+       "maxLength": 200,
+       "title": "Q"
+      }
+     },
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "pass",
+        "reject",
+        "all"
+       ],
+       "type": "string",
+       "default": "all",
+       "title": "Status"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 50,
+       "minimum": 1,
+       "default": 10,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/SearchHit"
+         },
+         "title": "Response Search Search Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/chat": {
+   "post": {
+    "summary": "Chat",
+    "description": "Ask the agent about the stored jobs. Send the whole conversation, the user's message last.\n\nThe agent can search, read stats, score a job and save a draft application. It never sends anything.",
+    "operationId": "chat_chat_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChatRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ChatReply"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/stats/skills": {
+   "get": {
+    "summary": "Skills",
+    "operationId": "skills_stats_skills_get",
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 50,
+       "minimum": 1,
+       "default": 15,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/SkillCount"
+         },
+         "title": "Response Skills Stats Skills Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/stats/missing-skills": {
+   "get": {
+    "summary": "Missing",
+    "description": "The most requested technologies that are not in his stack (config.json).",
+    "operationId": "missing_stats_missing_skills_get",
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 50,
+       "minimum": 1,
+       "default": 15,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/SkillCount"
+         },
+         "title": "Response Missing Stats Missing Skills Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/stats/market": {
+   "get": {
+    "summary": "Market",
+    "operationId": "market_stats_market_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MarketStats"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "Application": {
+    "properties": {
+     "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Generated At"
+     },
+     "lang": {
+      "type": "string",
+      "enum": [
+       "en",
+       "pt"
+      ],
+      "title": "Lang"
+     },
+     "used_llm": {
+      "type": "boolean",
+      "title": "Used Llm"
+     },
+     "cover": {
+      "type": "string",
+      "title": "Cover"
+     },
+     "selection": {
+      "$ref": "#/components/schemas/Selection"
+     },
+     "warnings": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Warnings"
+     }
+    },
+    "type": "object",
+    "required": [
+     "generated_at",
+     "lang",
+     "used_llm",
+     "cover",
+     "selection",
+     "warnings"
+    ],
+    "title": "Application"
+   },
+   "ChatMessage": {
+    "properties": {
+     "role": {
+      "type": "string",
+      "enum": [
+       "user",
+       "assistant"
+      ],
+      "title": "Role"
+     },
+     "content": {
+      "type": "string",
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Content"
+     }
+    },
+    "type": "object",
+    "required": [
+     "role",
+     "content"
+    ],
+    "title": "ChatMessage"
+   },
+   "ChatReply": {
+    "properties": {
+     "answer": {
+      "type": "string",
+      "title": "Answer"
+     },
+     "tool_calls": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "type": "array",
+      "title": "Tool Calls"
+     },
+     "input_tokens": {
+      "type": "integer",
+      "title": "Input Tokens"
+     },
+     "output_tokens": {
+      "type": "integer",
+      "title": "Output Tokens"
+     },
+     "cost_usd": {
+      "type": "number",
+      "title": "Cost Usd"
+     },
+     "stopped_by_limit": {
+      "type": "boolean",
+      "title": "Stopped By Limit"
+     }
+    },
+    "type": "object",
+    "required": [
+     "answer",
+     "tool_calls",
+     "input_tokens",
+     "output_tokens",
+     "cost_usd",
+     "stopped_by_limit"
+    ],
+    "title": "ChatReply"
+   },
+   "ChatRequest": {
+    "properties": {
+     "messages": {
+      "items": {
+       "$ref": "#/components/schemas/ChatMessage"
+      },
+      "type": "array",
+      "maxItems": 20,
+      "minItems": 1,
+      "title": "Messages"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "messages"
+    ],
+    "title": "ChatRequest"
+   },
+   "Extraction": {
+    "properties": {
+     "is_developer_role": {
+      "type": "boolean",
+      "title": "Is Developer Role",
+      "default": true
+     },
+     "company": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company"
+     },
+     "remote_region": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Remote Region"
+     },
+     "city": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "City"
+     },
+     "mode": {
+      "type": "string",
+      "enum": [
+       "remote",
+       "hybrid",
+       "onsite",
+       "unknown"
+      ],
+      "title": "Mode",
+      "default": "unknown"
+     },
+     "seniority": {
+      "type": "string",
+      "enum": [
+       "intern",
+       "junior",
+       "mid",
+       "senior",
+       "unknown"
+      ],
+      "title": "Seniority",
+      "default": "unknown"
+     },
+     "years_required": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Years Required"
+     },
+     "stack": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Stack"
+     },
+     "degree_required": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Degree Required"
+     },
+     "english_level": {
+      "type": "string",
+      "enum": [
+       "none",
+       "basic",
+       "intermediate",
+       "advanced",
+       "fluent",
+       "unknown"
+      ],
+      "title": "English Level",
+      "default": "unknown"
+     },
+     "contract": {
+      "type": "string",
+      "enum": [
+       "CLT",
+       "PJ",
+       "intern",
+       "unknown"
+      ],
+      "title": "Contract",
+      "default": "unknown"
+     },
+     "salary": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Salary"
+     }
+    },
+    "type": "object",
+    "required": [
+     "is_developer_role",
+     "company",
+     "remote_region",
+     "city",
+     "mode",
+     "seniority",
+     "years_required",
+     "stack",
+     "degree_required",
+     "english_level",
+     "contract",
+     "salary"
+    ],
+    "title": "Extraction",
+    "description": "What the LLM (or the offline heuristic) understood from a posting. Always validated."
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "type": "array",
+      "title": "Detail"
+     }
+    },
+    "type": "object",
+    "title": "HTTPValidationError"
+   },
+   "Health": {
+    "properties": {
+     "status": {
+      "type": "string",
+      "const": "ok",
+      "title": "Status"
+     },
+     "storage": {
+      "type": "string",
+      "enum": [
+       "postgres",
+       "json",
+       "memory"
+      ],
+      "title": "Storage"
+     },
+     "jobs": {
+      "type": "integer",
+      "title": "Jobs"
+     },
+     "last_run": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Run"
+     },
+     "search": {
+      "type": "boolean",
+      "title": "Search"
+     }
+    },
+    "type": "object",
+    "required": [
+     "status",
+     "storage",
+     "jobs",
+     "last_run",
+     "search"
+    ],
+    "title": "Health"
+   },
+   "Job": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "source": {
+      "type": "string",
+      "title": "Source"
+     },
+     "url": {
+      "type": "string",
+      "title": "Url"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "company": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company"
+     },
+     "labels": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Labels"
+     },
+     "posted_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Posted At"
+     },
+     "snippet": {
+      "type": "string",
+      "title": "Snippet",
+      "default": ""
+     },
+     "body": {
+      "type": "string",
+      "title": "Body",
+      "default": ""
+     },
+     "first_seen": {
+      "type": "string",
+      "format": "date-time",
+      "title": "First Seen"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "new",
+       "saved",
+       "dismissed"
+      ],
+      "title": "State",
+      "default": "new"
+     },
+     "extracted": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Extraction"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "verdict": {
+      "$ref": "#/components/schemas/Verdict"
+     },
+     "application": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Application"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "source",
+     "url",
+     "title",
+     "company",
+     "labels",
+     "posted_at",
+     "snippet",
+     "body",
+     "first_seen",
+     "state",
+     "extracted",
+     "verdict",
+     "application"
+    ],
+    "title": "Job",
+    "description": "A posting we kept, with what we learned about it."
+   },
+   "JobSummary": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "company": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company"
+     },
+     "url": {
+      "type": "string",
+      "title": "Url"
+     },
+     "source": {
+      "type": "string",
+      "title": "Source"
+     },
+     "posted_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Posted At"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "new",
+       "saved",
+       "dismissed"
+      ],
+      "title": "State"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "pass",
+       "reject"
+      ],
+      "title": "Status"
+     },
+     "score": {
+      "type": "integer",
+      "title": "Score"
+     },
+     "mode": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "remote",
+         "hybrid",
+         "onsite",
+         "unknown"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mode"
+     },
+     "city": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "City"
+     },
+     "flags": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Flags"
+     },
+     "reasons": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Reasons"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "company",
+     "url",
+     "source",
+     "posted_at",
+     "state",
+     "status",
+     "score",
+     "mode",
+     "city",
+     "flags",
+     "reasons"
+    ],
+    "title": "JobSummary"
+   },
+   "MarketStats": {
+    "properties": {
+     "jobs": {
+      "type": "integer",
+      "title": "Jobs"
+     },
+     "read_by_llm": {
+      "type": "integer",
+      "title": "Read By Llm"
+     },
+     "matches": {
+      "type": "integer",
+      "title": "Matches"
+     },
+     "junior_share": {
+      "type": "number",
+      "title": "Junior Share"
+     },
+     "mode_share": {
+      "additionalProperties": {
+       "type": "number"
+      },
+      "type": "object",
+      "title": "Mode Share"
+     },
+     "commute_bands": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "Commute Bands"
+     },
+     "per_week": {
+      "items": {
+       "$ref": "#/components/schemas/WeekCount"
+      },
+      "type": "array",
+      "title": "Per Week"
+     }
+    },
+    "type": "object",
+    "required": [
+     "jobs",
+     "read_by_llm",
+     "matches",
+     "junior_share",
+     "mode_share",
+     "commute_bands",
+     "per_week"
+    ],
+    "title": "MarketStats"
+   },
+   "Page_JobSummary_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/JobSummary"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total": {
+      "type": "integer",
+      "title": "Total"
+     },
+     "limit": {
+      "type": "integer",
+      "title": "Limit"
+     },
+     "offset": {
+      "type": "integer",
+      "title": "Offset"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "total",
+     "limit",
+     "offset"
+    ],
+    "title": "Page[JobSummary]"
+   },
+   "SearchHit": {
+    "properties": {
+     "similarity": {
+      "type": "number",
+      "title": "Similarity"
+     },
+     "job": {
+      "$ref": "#/components/schemas/JobSummary"
+     }
+    },
+    "type": "object",
+    "required": [
+     "similarity",
+     "job"
+    ],
+    "title": "SearchHit"
+   },
+   "Selection": {
+    "properties": {
+     "variant": {
+      "type": "string",
+      "enum": [
+       "backend",
+       "fullstack",
+       "ai"
+      ],
+      "title": "Variant"
+     },
+     "project_ids": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Project Ids"
+     },
+     "skills": {
+      "additionalProperties": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "type": "object",
+      "title": "Skills"
+     },
+     "matched_tech": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Matched Tech"
+     }
+    },
+    "type": "object",
+    "required": [
+     "variant",
+     "project_ids",
+     "skills",
+     "matched_tech"
+    ],
+    "title": "Selection",
+    "description": "Which true facts from master.json a given job should see."
+   },
+   "SkillCount": {
+    "properties": {
+     "skill": {
+      "type": "string",
+      "title": "Skill"
+     },
+     "count": {
+      "type": "integer",
+      "title": "Count"
+     }
+    },
+    "type": "object",
+    "required": [
+     "skill",
+     "count"
+    ],
+    "title": "SkillCount"
+   },
+   "StateChange": {
+    "properties": {
+     "state": {
+      "type": "string",
+      "enum": [
+       "new",
+       "saved",
+       "dismissed"
+      ],
+      "title": "State"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "state"
+    ],
+    "title": "StateChange"
+   },
+   "ValidationError": {
+    "properties": {
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "type": "array",
+      "title": "Location"
+     },
+     "msg": {
+      "type": "string",
+      "title": "Message"
+     },
+     "type": {
+      "type": "string",
+      "title": "Error Type"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "ctx": {
+      "type": "object",
+      "title": "Context"
+     }
+    },
+    "type": "object",
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError"
+   },
+   "Verdict": {
+    "properties": {
+     "status": {
+      "type": "string",
+      "enum": [
+       "pass",
+       "reject"
+      ],
+      "title": "Status"
+     },
+     "reasons": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Reasons"
+     },
+     "flags": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Flags"
+     },
+     "score": {
+      "type": "integer",
+      "title": "Score",
+      "default": 0
+     },
+     "commute": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Commute"
+     },
+     "overlap": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Overlap"
+     }
+    },
+    "type": "object",
+    "required": [
+     "status",
+     "reasons",
+     "flags",
+     "score",
+     "commute",
+     "overlap"
+    ],
+    "title": "Verdict"
+   },
+   "WeekCount": {
+    "properties": {
+     "week": {
+      "type": "string",
+      "title": "Week"
+     },
+     "count": {
+      "type": "integer",
+      "title": "Count"
+     }
+    },
+    "type": "object",
+    "required": [
+     "week",
+     "count"
+    ],
+    "title": "WeekCount"
+   }
+  }
+ }
+}

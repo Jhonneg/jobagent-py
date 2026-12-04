@@ -91,6 +91,9 @@ def test_recent_matches_and_market_stats_allow_list(tools):
     assert recent["count"] == 3
     assert recent["jobs"][0]["score"] >= recent["jobs"][-1]["score"]
     assert tools["recent_matches"].invoke({"days": 2})["count"] == 1  # only job 1 was posted that recently
+    remote = tools["recent_matches"].invoke({"mode": "remote"})  # default window: 30 days
+    assert [j["id"] for j in remote["jobs"]] == [JOB1]
+    assert "error" in tools["recent_matches"].invoke({"mode": "mars"})
 
     top = tools["market_stats"].invoke({"metric": "top_skills"})
     assert (top["unit"], top["out_of"], top["values"]["node.js"]) == ("postings", 6, 4)

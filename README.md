@@ -4,9 +4,11 @@ Collects junior developer postings from public sources, extracts the requirement
 what doesn't fit you (stack, seniority, distance, location rules), and **prepares** a tailored CV and cover note
 for the ones that do. It never applies for you.
 
-Stages 1 to 4 of the Python rewrite are done: the tested core and a CLI; PostgreSQL + pgvector storage with
-embeddings, semantic search and a pandas market analysis; a FastAPI HTTP API; and a LangChain chat agent with tools
-and a small retrieval check. Later stages add a React dashboard, and Docker/CI.
+Stages 1 to 5 of the Python rewrite are done: the tested core and a CLI; PostgreSQL + pgvector storage with
+embeddings, semantic search and a pandas market analysis; a FastAPI HTTP API; a LangChain chat agent with tools and
+a small retrieval check; and a React dashboard. Stage 6 adds Docker for everything and CI.
+
+![Matches](docs/screenshots/matches.png)
 
 ## Rules (do not break)
 
@@ -74,12 +76,35 @@ jobagent serve                  # http://127.0.0.1:8000 ; try every endpoint at 
 | `POST /jobs/{id}/prepare` | draft a cover note and pick CV facts; stored, **never sent**; returns claim-check warnings |
 | `GET /jobs/{id}/cv` | the CV as HTML (print it to PDF from the browser) |
 | `GET /search?q=&status=&limit=` | semantic search (needs the database and `jobagent embed`) |
-| `GET /stats/skills`, `GET /stats/market` | the `analyze` numbers as JSON |
+| `GET /stats/skills`, `/stats/missing-skills`, `/stats/market` | the `analyze` numbers as JSON |
 | `POST /chat` | ask the agent (stage 4); 409 without `OPENAI_API_KEY` |
 
 Job ids contain `/` and `#` (`github:backend-br/vagas#123`): send `#` as `%23`. The API does not collect postings:
 runs stay `jobagent run`. It listens on 127.0.0.1 only and has **no login**: add authentication before ever exposing it
 to a network. CORS allows only the local dashboard dev server (`http://localhost:5173`).
+
+## Dashboard (stage 5)
+
+```bash
+docker compose up -d db
+jobagent serve                  # terminal 1: the API on 127.0.0.1:8000
+cd web && npm install && npm run dev   # terminal 2: open http://localhost:5173
+```
+
+Pages: **Matches** (passed, not yet saved or dismissed), **Saved**, **Rejected** (with the reasons, to tune
+`config.json`), **Dismissed**, a **job page** (why it passed or failed, your stack highlighted, *Prepare application*:
+cover note + claim-check warnings + CV preview), **Stats** (skills, skills you don't list, work mode, distance,
+postings per week) and **Chat** (the agent, with the tools it used and the cost of each answer).
+Save / Dismiss / Restore are states you set; nothing is ever sent.
+
+Built with React + TypeScript (Vite), Tailwind CSS + daisyUI (coffee theme), TanStack Query, React Router and Recharts.
+The API types are generated from the OpenAPI schema (`npm run gen:api`), so a backend change becomes a type error.
+Posting text is rendered as plain text, links only when they are `https://`, and the CV preview is a sandboxed iframe.
+Checks: `npm run typecheck`, `npm run lint`, `npm test` (component tests, mocked API), `npm run test:smoke` (live API).
+
+| Stats | Job page |
+|---|---|
+| ![Stats](docs/screenshots/stats.png) | ![Job](docs/screenshots/job.png) |
 
 ## Chat agent (stage 4)
 
@@ -137,11 +162,12 @@ src/jobagent/
   agent.py       the LangChain agent: system prompt, call limits, token/cost accounting
   agent_tools.py the agent's five tools (thin wrappers; none can send anything)
   retrieval.py   recall@3 check of semantic search, per embedded-text variant
+web/             the React dashboard (see web/README.md)
   apply.py       fact selection, CV HTML, cover note, claim check
   llm.py http.py LLM providers (anthropic | openai | mock) over a small injectable HTTP client
   sources/       github issues, greenhouse/lever/ashby, gupy (disabled: its terms forbid aggregating)
   cli.py         run | list | prepare | probe | import-json | reevaluate | embed | search | analyze | serve |
-                 chat | retrieval-check
+                 chat | retrieval-check | openapi
 migrations/      Alembic migrations          docker-compose.yml  the local database
 notebooks/       market_analysis.ipynb (saved without outputs)
 tests/           pytest, fixtures, fake HTTP (no network in tests)

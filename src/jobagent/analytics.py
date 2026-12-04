@@ -15,6 +15,7 @@ from collections.abc import Iterable
 import pandas as pd
 
 from .models import Job
+from .text import norm_stack
 
 JUNIOR_LEVELS = ("junior", "intern")
 
@@ -48,10 +49,20 @@ def jobs_frame(jobs: Iterable[Job]) -> pd.DataFrame:
     return df
 
 
+def skill_counts(df: pd.DataFrame) -> pd.Series:
+    """How many extracted postings ask for each technology, most common first (all of them)."""
+    return df[df["extracted"]]["stack"].explode().dropna().value_counts()
+
+
 def top_skills(df: pd.DataFrame, n: int = 15) -> pd.Series:
-    """How many extracted postings ask for each technology, most common first."""
-    stacks = df[df["extracted"]]["stack"].explode().dropna()
-    return stacks.value_counts().head(n)
+    return skill_counts(df).head(n)
+
+
+def missing_skills(df: pd.DataFrame, my_stack: list[str], n: int = 15) -> pd.Series:
+    """The most requested technologies that are NOT in his stack (config.json profile.stack)."""
+    mine = {norm_stack(s) for s in my_stack}
+    counts = skill_counts(df)
+    return counts[[skill not in mine for skill in counts.index]].head(n)
 
 
 def mode_share(df: pd.DataFrame) -> pd.Series:
