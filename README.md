@@ -96,14 +96,18 @@ The digest is plain code, not AI: after the run, the passing jobs it added becom
 sent on a day without new matches). Posting text cannot ping anyone or inject links (`notify.py`).
 
 One-time setup:
-1. **Neon**: create a project (Postgres 17, region US East, next to Render), copy the connection string. Then on your
-   machine: `DATABASE_URL=<neon url> alembic upgrade head` and copy your data:
-   `docker compose exec -T db sh -c 'pg_dump -U jobagent --data-only --exclude-table=alembic_version jobagent | psql "<neon url>"'`
+1. **Neon**: create a project (Postgres 17, region AWS US East 1, next to Render). With the Neon CLI (`npm i -g neon`):
+   `neon init`, `neon login`, `neon deploy` link this folder and write `DATABASE_URL` (pooled, for the app) and
+   `DATABASE_URL_UNPOOLED` (direct, for migrations) into `.env`. Then `DATABASE_URL=$DATABASE_URL_UNPOOLED alembic
+   upgrade head` and copy your data:
+   `docker compose exec -T -e NEON="$DATABASE_URL_UNPOOLED" db sh -c 'pg_dump -U jobagent --data-only --exclude-table=alembic_version jobagent | psql "$NEON" --single-transaction'`
    (runs inside the db container, which has the Postgres tools; the local database stays as a backup).
 2. **Discord**: channel settings -> Integrations -> Webhooks -> New Webhook -> Copy Webhook URL.
-3. **GitHub**: repo -> Settings -> Secrets and variables -> Actions. Secrets: `DATABASE_URL`, `OPENAI_API_KEY`,
+3. **GitHub**: repo -> Settings -> Secrets and variables -> Actions. Secrets: `DATABASE_URL` (the *unpooled* Neon URL:
+   the run also applies migrations), `OPENAI_API_KEY`,
    `DISCORD_WEBHOOK_URL`. Variable: `DASHBOARD_URL` (after step 4). Then Actions -> Daily run -> Run workflow.
-4. **Render**: New -> Blueprint -> this repo (`render.yaml`). Fill in `DATABASE_URL`, `OPENAI_API_KEY`, `APP_PASSWORD`;
+4. **Render**: New -> Blueprint -> this repo (`render.yaml`). Fill in `DATABASE_URL` (the pooled Neon URL),
+   `OPENAI_API_KEY`, `APP_PASSWORD`;
    add `master.json` as a Secret File. Pushes to `main` deploy after CI passes.
 
 Login: with `APP_PASSWORD` set, every page and endpoint asks for it (the browser's own login box, HTTP Basic auth over

@@ -119,7 +119,8 @@ for server state, React Router 8, Recharts, oxlint. One backend, one frontend; t
 - **Daily run:** `.github/workflows/daily.yml`, cron `0 11 * * *` (08:00 BRT) + manual trigger; `pip install .`,
   `alembic upgrade head`, `jobagent run --notify`, `jobagent embed`. Secrets: `DATABASE_URL`, `OPENAI_API_KEY`,
   `DISCORD_WEBHOOK_URL`; variable `DASHBOARD_URL`. `concurrency` prevents overlapping runs; 20-minute timeout.
-- **Database:** Neon free Postgres (pgvector). `connect()` uses `pool_pre_ping` (Neon sleeps after 5 idle minutes) and
+- **Database:** Neon free Postgres (pgvector), project `jobagent`, aws-us-east-1, Postgres 17, branch `production`
+  (`neon.ts` + `.neon` from the Neon CLI). Pooled URL for the app, unpooled for migrations and bulk copies. `connect()` uses `pool_pre_ping` (Neon sleeps after 5 idle minutes) and
   accepts plain `postgresql://` URLs. The local compose `db` keeps a backup copy and serves the tests.
 - **Digest:** `notify.py`. `new_matches(jobs, known_before)`: passing jobs whose id was not stored before the run.
   `digest()`: one header plus a line per job, split under 2,000 characters; untrusted text escaped, URLs in titles
