@@ -186,7 +186,7 @@ def test_a_streamed_run_stopped_by_the_limit_ends_with_the_plain_message(tools):
     endless = (calls("market_stats", {"metric": "top_skills"}, call_id=f"c{i}") for i in itertools.count())
     events = list(JobAgent(ScriptedModel(messages=endless), list(tools.values())).stream("loop"))
     assert events[-1].answer is not None and events[-1].answer.stopped_by_limit
-    assert events[-1].answer.text.startswith("I stopped after 6 tool calls")
+    assert events[-1].answer.text.startswith("Parei depois de 6 chamadas")
 
 
 def test_a_looping_model_is_stopped_by_the_tool_call_limit(tools):
@@ -194,7 +194,7 @@ def test_a_looping_model_is_stopped_by_the_tool_call_limit(tools):
     agent = JobAgent(ScriptedModel(messages=endless), list(tools.values()))
     answer, _ = agent.ask("loop forever")
     assert answer.stopped_by_limit
-    assert answer.text.startswith("I stopped after 6 tool calls")  # plain words, not a library message
+    assert answer.text.startswith("Parei depois de 6 chamadas")  # plain words, not a library message
     assert len(answer.tool_calls) <= MAX_TOOL_CALLS + 1  # the call that hit the limit is recorded, not run
 
 

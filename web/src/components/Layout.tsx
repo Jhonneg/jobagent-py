@@ -3,11 +3,11 @@ import { useHealth } from '../api/hooks'
 import { dateTime } from '../lib/dates'
 
 const links = [
-  { to: '/', label: 'Matches' },
-  { to: '/saved', label: 'Saved' },
-  { to: '/rejected', label: 'Rejected' },
-  { to: '/dismissed', label: 'Dismissed' },
-  { to: '/stats', label: 'Stats' },
+  { to: '/', label: 'Compatíveis' },
+  { to: '/saved', label: 'Salvas' },
+  { to: '/rejected', label: 'Reprovadas' },
+  { to: '/dismissed', label: 'Descartadas' },
+  { to: '/stats', label: 'Estatísticas' },
   { to: '/chat', label: 'Chat' },
 ]
 
@@ -27,10 +27,10 @@ export default function Layout() {
           ))}
         </ul>
         <span className="ml-auto text-sm opacity-70">
-          {health.isError && <span className="text-error">API offline: run `jobagent serve`</span>}
+          {health.isError && <span className="text-error">API fora do ar: rode `jobagent serve`</span>}
           {health.data &&
-            `${health.data.jobs} jobs · ${health.data.storage} · last scan ${
-              health.data.last_run ? dateTime(health.data.last_run) : 'never'
+            `${health.data.jobs} vagas · ${health.data.storage} · última busca ${
+              health.data.last_run ? dateTime(health.data.last_run) : 'nunca'
             }`}
         </span>
       </nav>
@@ -38,7 +38,7 @@ export default function Layout() {
         <Outlet />
       </main>
       <footer className="p-4 text-center text-xs opacity-60">
-        Nothing here is ever sent: drafts are for you to read, fix and send yourself.
+        Nada aqui é enviado: os rascunhos são para você ler, corrigir e enviar por conta própria.
       </footer>
     </div>
   )

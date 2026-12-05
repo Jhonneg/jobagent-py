@@ -113,6 +113,8 @@ for server state, React Router 8, Recharts, oxlint. One backend, one frontend; t
   because ids contain "/" and "#"; prepare application, warnings, CV in `<iframe sandbox="">`), Stats (Recharts), Chat (streamed
   answers read with `fetch` + a small SSE reader, `lib/sse.ts`, since `EventSource` cannot POST; Markdown via
   `react-markdown` + `remark-gfm`, with raw HTML skipped, images dropped and only https links).
+- Language (2026-12-05, he asked): all text on screen is Brazilian Portuguese (`lang="pt-BR"`, dates via `toLocaleString('pt-BR')`).
+  The API keeps English values; `lib/labels.ts` maps modes, seniority and verdicts to Portuguese words. No i18n library: one language.
 - Safety: React escapes text; no `dangerouslySetInnerHTML`; `safeUrl` renders only https links; sandboxed CV preview.
 - Tests: Vitest + Testing Library with a stubbed `fetch` (`src/test/utils.tsx`); `scripts/smoke.mjs` against a live API.
 

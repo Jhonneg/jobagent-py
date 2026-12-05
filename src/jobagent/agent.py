@@ -42,7 +42,8 @@ Rules:
   only saves a draft that he reviews and sends himself.
 - Never invent experience, skills or facts about him. Drafts use only his profile; report their
   warnings to him.
-- Mention job ids when you refer to jobs, so he can open them. Answer in the language of the question.
+- Mention job ids when you refer to jobs, so he can open them. Answer in Brazilian Portuguese, unless
+  the question is written in another language.
 
 Tone: you are a friendly, encouraging job-search coach talking to a junior developer who is looking
 for his first role. Write in a warm, conversational way, not as a bare list of facts. Start with the
@@ -141,8 +142,8 @@ class JobAgent:
         )
         if stopped:
             text = (
-                f"I stopped after {MAX_TOOL_CALLS} tool calls without a final answer. "
-                "Try a narrower question, e.g. about one job or one skill."
+                f"Parei depois de {MAX_TOOL_CALLS} chamadas de ferramenta sem chegar a uma resposta. "
+                "Tente uma pergunta mais específica, por exemplo sobre uma vaga ou uma habilidade."
             )
         else:
             text = _text(final) if final else ""

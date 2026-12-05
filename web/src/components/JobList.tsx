@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import type { JobSummary } from '../api/client'
 import { jobDates } from '../lib/dates'
+import { modeLabel } from '../lib/labels'
 import { safeUrl } from '../lib/safeUrl'
 import StateActions from './StateActions'
 
@@ -25,12 +26,12 @@ export default function JobList({ jobs, showReasons = false }: { jobs: JobSummar
                   {job.title}
                 </Link>
                 <div className="text-sm opacity-70">
-                  {[job.company, job.mode, job.city, jobDates(job)].filter(Boolean).join(' · ')}
+                  {[job.company, job.mode && modeLabel(job.mode), job.city, jobDates(job)].filter(Boolean).join(' · ')}
                   {url && (
                     <>
                       {' · '}
                       <a href={url} target="_blank" rel="noreferrer noopener" className="link">
-                        posting
+                        vaga
                       </a>
                     </>
                   )}

@@ -104,9 +104,9 @@ def prefilter(posting: Posting) -> str | None:
     """Return a rejection reason, or None to continue to the LLM."""
     hints = label_hints(posting.labels)
     if hints.stale:
-        return "marked stale by the repo maintainers"
+        return "marcada como antiga pelos mantenedores do repositório"
     if hints.has_senior and not hints.has_junior:
-        return "labelled senior/pleno and not junior"
+        return "etiqueta sênior/pleno e não júnior"
     if is_senior_title(posting.title):
-        return "title says senior/pleno/lead"
+        return "o cargo diz sênior/pleno/lead"
     return None

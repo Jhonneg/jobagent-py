@@ -72,13 +72,13 @@ def test_evaluate_pass_borderline_and_each_hard_reject(config):
     assert run(mode="remote", city=None).status == "pass"
     sp = run(city="São Paulo")
     assert sp.status == "pass"
-    assert any("borderline" in f for f in sp.flags)
+    assert any("no limite" in f for f in sp.flags)
     assert run(city="Mauá").status == "pass"  # 75 <= 60 + 30
-    assert "commute table" in run(city="Joinville").reasons[0]
-    assert "no overlap" in run(stack=["Java"]).reasons[0]
-    assert "3+ years" in run(yearsRequired=3).reasons[0]
-    assert "seniority" in run(seniority="senior").reasons[0]
-    assert any("location unclear" in f for f in run(city=None).flags)
+    assert "tabela de deslocamento" in run(city="Joinville").reasons[0]
+    assert "nenhuma tecnologia em comum" in run(stack=["Java"]).reasons[0]
+    assert "3+ anos" in run(yearsRequired=3).reasons[0]
+    assert "senioridade: sênior" in run(seniority="senior").reasons[0]
+    assert any("local incerto" in f for f in run(city=None).flags)
     assert run(stack=[]).status == "pass"  # an empty stack is not a reject
 
 
@@ -107,7 +107,7 @@ def test_score_rounds_halves_up_like_v0(config):
 
 def test_remote_jobs_restricted_to_another_region_are_rejected_brazil_latam_worldwide_pass(config):
     blocked = evaluate(posting(), ex(mode="remote", city=None, remoteRegion="US only"), config, NOW)
-    assert "restricted to: US only" in blocked.reasons[0]
+    assert "só para: US only" in blocked.reasons[0]
     for region in ("Brazil", "LATAM", "Worldwide", None):
         v = evaluate(posting(), ex(mode="remote", city=None, remoteRegion=region), config, NOW)
         assert v.status == "pass", region

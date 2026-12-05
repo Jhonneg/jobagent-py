@@ -16,6 +16,8 @@ from .http import HttpClient
 from .models import Job
 
 DISCORD_LIMIT = 2000  # characters per message (Discord's limit)
+# The digest is written in Portuguese, like the dashboard. Work modes are stored in English.
+MODE_PT = {"remote": "remoto", "hybrid": "híbrido", "onsite": "presencial"}
 _MARKDOWN = re.compile(r"([\\*_~`|>\[\]<@])")  # characters Discord reads as formatting, links or mentions
 
 
@@ -35,11 +37,11 @@ def plain(text: str, limit: int = 90) -> str:
 
 
 def job_line(job: Job) -> str:
-    """'**82** Junior Backend Developer · Acme · hybrid, São Paulo' and the link on the next line."""
+    """'**82** Junior Backend Developer · Acme · híbrido, São Paulo' and the link on the next line."""
     ex = job.extracted
     company = (ex.company if ex else None) or job.company
-    place = (ex.mode, ex.city) if ex else (None, None)
-    where = ", ".join(x for x in place if x and x != "unknown")
+    place = (MODE_PT.get(ex.mode), ex.city) if ex else (None, None)
+    where = ", ".join(x for x in place if x)
     details = " · ".join(plain(x, 40) for x in (company, where) if x)
     line = f"**{job.verdict.score}** {plain(job.title)}" + (f" · {details}" if details else "")
     # <...> stops Discord from adding a big preview card for every link. Only https links are shown.
@@ -55,9 +57,10 @@ def digest(jobs: list[Job], dashboard_url: str | None = None) -> list[str]:
     """
     if not jobs:
         return []
-    header = f"**{len(jobs)} new match{'es' if len(jobs) != 1 else ''}** from today's run"
+    count = "1 vaga nova compatível" if len(jobs) == 1 else f"{len(jobs)} vagas novas compatíveis"
+    header = f"**{count}** na busca de hoje"
     if dashboard_url:
-        header += f" · dashboard: <{dashboard_url}>"
+        header += f" · painel: <{dashboard_url}>"
     messages: list[str] = []
     current = header
     for job in jobs:

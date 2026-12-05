@@ -1,7 +1,7 @@
 import type { JobState } from '../api/client'
 import { useSetState } from '../api/hooks'
 
-/** Save / Dismiss / Restore buttons. "Applied" is not a state (he decided): he tracks that himself. */
+/** Save / Dismiss / Restore buttons (Salvar / Descartar / Restaurar). "Applied" is not a state (he decided): he tracks that himself. */
 export default function StateActions({ id, state }: { id: string; state: JobState }) {
   const setState = useSetState()
   const button = (to: JobState, label: string, style: string) => (
@@ -16,9 +16,9 @@ export default function StateActions({ id, state }: { id: string; state: JobStat
   )
   return (
     <div className="flex gap-1">
-      {state !== 'saved' && button('saved', 'Save', 'btn-primary')}
-      {state !== 'dismissed' && button('dismissed', 'Dismiss', 'btn-ghost')}
-      {state !== 'new' && button('new', 'Restore', 'btn-outline')}
+      {state !== 'saved' && button('saved', 'Salvar', 'btn-primary')}
+      {state !== 'dismissed' && button('dismissed', 'Descartar', 'btn-ghost')}
+      {state !== 'new' && button('new', 'Restaurar', 'btn-outline')}
     </div>
   )
 }

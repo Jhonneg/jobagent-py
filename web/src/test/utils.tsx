@@ -48,7 +48,7 @@ export function summary(over: Partial<JobSummary> = {}): JobSummary {
     score: 80,
     mode: 'remote',
     city: null,
-    flags: ['remote'],
+    flags: ['remoto'],
     reasons: [],
     ...over,
   }

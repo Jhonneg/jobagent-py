@@ -50,8 +50,8 @@ def test_claim_check_flags_techs_numbers_and_years_that_master_does_not_support(
     w = check_claims("Tenho experiência com Java e Kubernetes, 5 anos de experiência.", master, make_job())
     assert any('"java"' in x for x in w)
     assert any('"kubernetes"' in x for x in w)
-    assert any("number 5" in x for x in w)
-    assert any("years of experience" in x for x in w)
+    assert any("número 5" in x for x in w)
+    assert any("anos de experiência" in x for x in w)
     assert (
         check_claims(
             "Trabalho com Node.js, React, PostgreSQL e Docker. Conclusão em dezembro de 2026.",
@@ -62,8 +62,7 @@ def test_claim_check_flags_techs_numbers_and_years_that_master_does_not_support(
     )
     # a tech named in the job post is still flagged, with a hint that it came from the post
     assert (
-        "in the job post"
-        in check_claims("Vi que vocês usam Java.", master, make_job(body="Java e Spring"))[0]
+        "está na vaga" in check_claims("Vi que vocês usam Java.", master, make_job(body="Java e Spring"))[0]
     )
 
 

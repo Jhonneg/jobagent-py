@@ -313,15 +313,11 @@ def check_claims(text: str, master: Master, job: Job | None = None) -> list[str]
     warnings: list[str] = []
     for t in scan_vocab(text):
         if t not in tech:
-            hint = (
-                " (it is in the job post, so check the sentence does not say you know it)"
-                if t in in_post
-                else ""
-            )
-            warnings.append(f'Mentions "{t}", which is not in your facts{hint}. Remove or confirm.')
+            hint = " (está na vaga; confira se a frase não diz que você sabe)" if t in in_post else ""
+            warnings.append(f'Menciona "{t}", que não está nos seus dados{hint}. Remova ou confirme.')
     for n in dict.fromkeys(_STANDALONE_NUM.findall(text)):
         if n not in known_numbers and n not in job_numbers:
-            warnings.append(f"Contains the number {n}, which is not in your facts. Check it.")
+            warnings.append(f"Contém o número {n}, que não está nos seus dados. Confira.")
     if _YEARS_CLAIM.search(text):
-        warnings.append("Talks about years of experience. Make sure it matches what you can prove.")
+        warnings.append("Fala em anos de experiência. Confira se bate com o que você pode comprovar.")
     return warnings

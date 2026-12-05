@@ -141,7 +141,7 @@ def test_reevaluate_applies_a_config_change_without_any_llm(config):
     assert [(old.id, old.verdict.status, new.verdict.status) for old, new in changed] == [
         ("sp", "pass", "reject")
     ]
-    assert "min from home" in changed[0][1].verdict.reasons[0]
+    assert "min de casa" in changed[0][1].verdict.reasons[0]
 
 
 def _posting(job):  # noqa: ANN001, ANN202
@@ -176,9 +176,9 @@ def test_mode_share_and_junior_share(frame):
 
 def test_commute_bands(frame):
     bands = commute_bands(frame).to_dict()
-    assert bands["remote"] == 1
-    assert bands["<= 30 min"] == 1
-    assert bands["city not in commute table"] == 1
+    assert bands["remoto"] == 1
+    assert bands["até 30 min"] == 1
+    assert bands["cidade fora da tabela"] == 1
     assert sum(bands.values()) == 3  # only the extracted postings
 
 

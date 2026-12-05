@@ -30,21 +30,21 @@ test('prepare shows the cover note, highlights claim-check warnings and previews
           { keyword: 'Java', term: 'Java', kind: 'tech', status: 'missing' },
         ],
       },
-      warnings: ['Mentions "java", which is not in your facts. Remove or confirm.'],
+      warnings: ['Menciona "java", que não está nos seus dados. Remova ou confirme.'],
     }),
   })
   renderPage(<Routes><Route path="/job" element={<JobPage />} /></Routes>, { route: `/job?id=${encodeURIComponent(ID)}` })
 
   expect(await screen.findByText(job.title)).toBeInTheDocument()
-  expect(screen.getByText('No draft yet', { exact: false })).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Prepare application' }))
+  expect(screen.getByText('Ainda sem rascunho', { exact: false })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Preparar candidatura' }))
 
   expect(await screen.findByText('Olá, equipe da MKdigital!')).toBeInTheDocument()
-  expect(screen.getByRole('alert')).toHaveTextContent('"java", which is not in your facts')
-  const report = screen.getByRole('region', { name: 'ATS keywords' })
-  expect(report).toHaveTextContent('ATS keywords: 1 of 3 on your CV')
-  expect(report).toHaveTextContent(/On your CV.*NodeJS.*In your profile, not on this CV.*WebSockets.*Not in your profile.*Java/)
-  const frame = screen.getByTitle('CV preview')
+  expect(screen.getByRole('alert')).toHaveTextContent('"java", que não está nos seus dados')
+  const report = screen.getByRole('region', { name: 'Palavras-chave ATS' })
+  expect(report).toHaveTextContent('Palavras-chave ATS: 1 de 3 no seu currículo')
+  expect(report).toHaveTextContent(/No seu currículo.*NodeJS.*No seu perfil, mas fora deste currículo.*WebSockets.*Fora do seu perfil.*Java/)
+  const frame = screen.getByTitle('Prévia do currículo')
   expect(frame).toHaveAttribute('sandbox', '')
   expect(frame.getAttribute('src')).toContain('/cv')
   expect(calls.map((c) => `${c.method} ${c.path}`)).toContain(`POST /jobs/${ID}/prepare`)

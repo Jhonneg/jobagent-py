@@ -27,8 +27,8 @@ def test_digest_lists_each_job_with_its_link():
     messages = digest([job(1, title="Desenvolvedor Júnior Node")], dashboard_url="https://x.onrender.com")
     assert len(messages) == 1
     text = messages[0]
-    assert text.startswith("**1 new match** from today's run · dashboard: <https://x.onrender.com>")
-    assert "**80** Desenvolvedor Júnior Node · Acme · hybrid, Diadema" in text
+    assert text.startswith("**1 vaga nova compatível** na busca de hoje · painel: <https://x.onrender.com>")
+    assert "**80** Desenvolvedor Júnior Node · Acme · híbrido, Diadema" in text
     assert "<https://jobs.lever.co/x/1>" in text  # <...> stops Discord's preview card
 
 
@@ -76,7 +76,7 @@ def test_run_notify_sends_the_fixture_matches(tmp_path, capsys):
     http = FakeHttp(lambda _call: HttpResponse(204))
     assert run_with_notify(tmp_path, {"LLM_PROVIDER": "mock", "DISCORD_WEBHOOK_URL": WEBHOOK}, http) == 0
     assert len(http.calls) == 1
-    assert http.calls[0].body["content"].startswith("**3 new matches**")
+    assert http.calls[0].body["content"].startswith("**3 vagas novas compatíveis**")
 
     # a second run finds nothing new, so nothing is sent
     http.calls.clear()

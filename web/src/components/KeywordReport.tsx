@@ -1,17 +1,17 @@
 import type { KeywordHit } from '../api/client'
 
 const GROUPS: { status: KeywordHit['status']; title: string; hint: string; badge: string }[] = [
-  { status: 'on_cv', title: 'On your CV', hint: 'written the way the posting writes them', badge: 'badge-success' },
+  { status: 'on_cv', title: 'No seu currículo', hint: 'escritas do jeito que a vaga escreve', badge: 'badge-success' },
   {
     status: 'in_facts',
-    title: 'In your profile, not on this CV',
-    hint: 'true for you, but the projects chosen for this CV do not show them',
+    title: 'No seu perfil, mas fora deste currículo',
+    hint: 'são verdade para você, mas os projetos escolhidos para este currículo não as mostram',
     badge: 'badge-warning',
   },
   {
     status: 'missing',
-    title: 'Not in your profile',
-    hint: 'never added to the CV; add them to master.json only if you can defend them in an interview',
+    title: 'Fora do seu perfil',
+    hint: 'nunca entram no currículo; coloque no master.json só se puder defender numa entrevista',
     badge: 'badge-ghost',
   },
 ]
@@ -21,9 +21,9 @@ export default function KeywordReport({ keywords }: { keywords: KeywordHit[] }) 
   if (keywords.length === 0) return null
   const onCv = keywords.filter((k) => k.status === 'on_cv').length
   return (
-    <section className="flex flex-col gap-2" aria-label="ATS keywords">
+    <section className="flex flex-col gap-2" aria-label="Palavras-chave ATS">
       <h3 className="font-semibold">
-        ATS keywords: {onCv} of {keywords.length} on your CV
+        Palavras-chave ATS: {onCv} de {keywords.length} no seu currículo
       </h3>
       {GROUPS.map((g) => {
         const hits = keywords.filter((k) => k.status === g.status)

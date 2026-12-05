@@ -86,13 +86,15 @@ def commute_bands(df: pd.DataFrame) -> pd.Series:
 
     def band(row: pd.Series) -> str:
         if row["mode"] == "remote":
-            return "remote"
+            return "remoto"
         if pd.isna(row["commute"]):
-            return "city not in commute table" if row["city"] else "location unknown"
+            return "cidade fora da tabela" if row["city"] else "local desconhecido"
         minutes = int(row["commute"])
-        return "<= 30 min" if minutes <= 30 else "31-60 min" if minutes <= 60 else "> 60 min"
+        return "até 30 min" if minutes <= 30 else "31-60 min" if minutes <= 60 else "mais de 60 min"
 
-    order = ["remote", "<= 30 min", "31-60 min", "> 60 min", "city not in commute table", "location unknown"]
+    order = [
+        "remoto", "até 30 min", "31-60 min", "mais de 60 min", "cidade fora da tabela", "local desconhecido",
+    ]  # fmt: skip
     counts = ex.apply(band, axis=1).value_counts() if not ex.empty else pd.Series(dtype="int64")
     return counts.reindex(order, fill_value=0)
 

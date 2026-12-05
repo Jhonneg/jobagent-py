@@ -21,7 +21,7 @@ def test_pipeline_end_to_end_on_fixtures_with_the_offline_extractor(config):
     assert verdict(repo, 4).status == "reject"  # Joinville
     assert verdict(repo, 5).status == "reject"  # Java only
     assert verdict(repo, 6).status == "pass"  # São Paulo borderline, 1 year
-    assert any("borderline" in f for f in verdict(repo, 6).flags)
+    assert any("no limite" in f for f in verdict(repo, 6).flags)
     assert verdict(repo, 7).status == "reject"  # 3 years
     assert stats.new == 7
     assert stats.prefiltered == 1
@@ -112,7 +112,7 @@ def test_pipeline_with_board_postings_non_dev_skipped_missing_date_is_first_seen
     assert ok.verdict.status == "pass"
     assert ok.company == "Acme"
     assert ok.posted_at == NOW
-    assert "title says senior" in repo.get("lever:x#3").verdict.reasons[0]
+    assert "o cargo diz sênior" in repo.get("lever:x#3").verdict.reasons[0]
 
 
 def test_json_file_repository_round_trips_and_writes_atomically(config, tmp_path):

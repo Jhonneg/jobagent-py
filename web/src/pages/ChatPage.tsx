@@ -6,15 +6,15 @@ type Turn = ChatMessage & { reply?: ChatReply }
 /** The answer being written right now: the text so far and the tools the agent has called. */
 type Live = { text: string; tools: string[] }
 
-const EXAMPLES = ["What's new that fits me?", 'Which skill am I missing most?', 'Which matches are remote?']
+const EXAMPLES = ['O que tem de novo para mim?', 'Qual habilidade mais me falta?', 'Quais vagas compatíveis são remotas?']
 
 // What each tool means, for the "working" line while the agent runs.
 const TOOL_LABELS: Record<string, string> = {
-  search_postings: 'Searching your postings',
-  recent_matches: 'Looking at recent matches',
-  market_stats: 'Reading market stats',
-  score_match: 'Scoring a job',
-  draft_application: 'Drafting an application',
+  search_postings: 'Buscando nas suas vagas',
+  recent_matches: 'Olhando as vagas recentes',
+  market_stats: 'Lendo as estatísticas do mercado',
+  score_match: 'Avaliando uma vaga',
+  draft_application: 'Escrevendo um rascunho de candidatura',
 }
 
 /** A conversation with the agent. History lives only in this page; nothing is stored or sent anywhere. */
@@ -55,9 +55,9 @@ export default function ChatPage() {
 
   return (
     <section className="flex flex-col gap-3">
-      <h1 className="text-2xl font-bold">Ask about your jobs</h1>
+      <h1 className="text-2xl font-bold">Pergunte sobre as suas vagas</h1>
       <p className="text-sm opacity-70">
-        The agent can search, read stats, score a job and save a draft. It can never send or apply. Session cost: ~US$
+        O agente pode buscar, ler estatísticas, avaliar uma vaga e salvar um rascunho. Ele nunca envia nem se candidata. Custo da sessão: ~US$
         {cost.toFixed(4)}
       </p>
       <div className="flex flex-col gap-2">
@@ -70,8 +70,8 @@ export default function ChatPage() {
             )}
             {t.reply && (
               <div className="chat-footer text-xs opacity-60">
-                tools: {t.reply.tool_calls.map((c) => String(c.name)).join(', ') || 'none'} · ~US${t.reply.cost_usd.toFixed(4)}
-                {t.reply.stopped_by_limit && ' · stopped by the step limit'}
+                ferramentas: {t.reply.tool_calls.map((c) => String(c.name)).join(', ') || 'nenhuma'} · ~US${t.reply.cost_usd.toFixed(4)}
+                {t.reply.stopped_by_limit && ' · parou no limite de passos'}
               </div>
             )}
           </div>
@@ -79,13 +79,13 @@ export default function ChatPage() {
         {live && (
           <div className="chat chat-start" aria-live="polite">
             <div className="chat-bubble">
-              {live.text ? <Markdown text={live.text} /> : <span className="loading loading-dots" aria-label="thinking" />}
+              {live.text ? <Markdown text={live.text} /> : <span className="loading loading-dots" aria-label="pensando" />}
             </div>
             {lastTool && !live.text && <div className="chat-footer text-xs opacity-60">{TOOL_LABELS[lastTool] ?? lastTool}…</div>}
           </div>
         )}
       </div>
-      {noAgent && <div className="alert alert-warning">The agent needs OPENAI_API_KEY in .env (then restart `jobagent serve`).</div>}
+      {noAgent && <div className="alert alert-warning">O agente precisa da OPENAI_API_KEY no .env (depois reinicie o `jobagent serve`).</div>}
       {error && !noAgent && <div className="alert alert-error">{error.message}</div>}
       {turns.length === 0 && (
         <div className="flex flex-wrap gap-2">
@@ -95,11 +95,11 @@ export default function ChatPage() {
         </div>
       )}
       <form className="join w-full" onSubmit={(e) => (e.preventDefault(), void ask(text))}>
-        <input className="input join-item flex-1" placeholder="Ask a question…" value={text} onChange={(e) => setText(e.target.value)} maxLength={4000} />
+        <input className="input join-item flex-1" placeholder="Faça uma pergunta…" value={text} onChange={(e) => setText(e.target.value)} maxLength={4000} />
         {live ? (
-          <button type="button" className="btn join-item" onClick={() => abort.current?.abort()}>Stop</button>
+          <button type="button" className="btn join-item" onClick={() => abort.current?.abort()}>Parar</button>
         ) : (
-          <button type="submit" className="btn btn-primary join-item" disabled={!text.trim()}>Send</button>
+          <button type="submit" className="btn btn-primary join-item" disabled={!text.trim()}>Enviar</button>
         )}
       </form>
     </section>

@@ -25,32 +25,32 @@ export default function JobsPage({ title, query, empty, showReasons = false }: P
         </h1>
         <input
           className="input input-sm w-48"
-          placeholder="Search title or company"
+          placeholder="Buscar cargo ou empresa"
           value={text}
           onChange={(e) => (setText(e.target.value), setOffset(0))}
         />
         <select
           className="select select-sm w-36"
-          aria-label="Sort"
+          aria-label="Ordenar"
           value={sort}
           onChange={(e) => (setSort(e.target.value as NonNullable<JobsQuery['sort']>), setOffset(0))}
         >
-          <option value="score">Best match</option>
-          <option value="date">Newest first</option>
+          <option value="score">Mais compatíveis</option>
+          <option value="date">Mais recentes</option>
         </select>
         <select
           className="select select-sm w-36"
-          aria-label="Work mode"
+          aria-label="Modelo de trabalho"
           value={mode ?? ''}
           onChange={(e) => (setMode((e.target.value || undefined) as JobsQuery['mode']), setOffset(0))}
         >
-          <option value="">Any mode</option>
-          <option value="remote">Remote</option>
-          <option value="hybrid">Hybrid</option>
-          <option value="onsite">On-site</option>
+          <option value="">Qualquer modelo</option>
+          <option value="remote">Remoto</option>
+          <option value="hybrid">Híbrido</option>
+          <option value="onsite">Presencial</option>
         </select>
         <label className="flex items-center gap-2 text-sm">
-          Min score
+          Nota mínima
           <input
             type="number"
             min={0}
@@ -64,20 +64,20 @@ export default function JobsPage({ title, query, empty, showReasons = false }: P
       </div>
 
       {jobs.isPending && <span className="loading loading-dots" />}
-      {jobs.isError && <div className="alert alert-error">Could not load jobs: {jobs.error.message}</div>}
+      {jobs.isError && <div className="alert alert-error">Não foi possível carregar as vagas: {jobs.error.message}</div>}
       {jobs.data && jobs.data.items.length === 0 && <p className="opacity-70">{empty}</p>}
       {jobs.data && <JobList jobs={jobs.data.items} showReasons={showReasons} />}
 
       {total > PAGE && (
         <div className="join mt-4">
           <button type="button" className="join-item btn btn-sm" disabled={offset === 0} onClick={() => setOffset(offset - PAGE)}>
-            Previous
+            Anterior
           </button>
           <span className="join-item btn btn-sm btn-disabled">
-            {offset + 1}-{Math.min(offset + PAGE, total)} of {total}
+            {offset + 1}-{Math.min(offset + PAGE, total)} de {total}
           </span>
           <button type="button" className="join-item btn btn-sm" disabled={offset + PAGE >= total} onClick={() => setOffset(offset + PAGE)}>
-            Next
+            Próxima
           </button>
         </div>
       )}
