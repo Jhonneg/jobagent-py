@@ -7,6 +7,12 @@ me about new matches while my computer is off.
 
 **It never applies for me.** It prepares drafts; I read every one and send it myself.
 
+
+
+https://github.com/user-attachments/assets/e4b049cb-3614-41d6-ad47-654779e24bac
+
+
+
 ![Matches](docs/screenshots/matches.png)
 
 I built it for my own job search, and as a portfolio project: a real stack (database, API, agent, dashboard, CI,
