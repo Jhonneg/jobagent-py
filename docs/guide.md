@@ -44,7 +44,7 @@ and runs the smoke test against it. No secrets: everything is offline.
 ## Hosted: daily run on GitHub, digest on Discord, dashboard on Render (stage 7)
 
 ```
-GitHub Actions (08:00 BRT) --run + embed--> Neon Postgres <--- Render: API + dashboard (password)
+GitHub Actions (07:17 BRT) --run + embed--> Neon Postgres <--- Render: API + dashboard (password)
         \--- Discord webhook: "3 new matches today" ---> phone
 ```
 
@@ -238,7 +238,7 @@ migrations/      Alembic migrations
 notebooks/       market_analysis.ipynb (saved without outputs)
 tests/           pytest, fixtures, fake HTTP (no network in tests)
 Dockerfile  docker-compose.yml  docker/entrypoint.sh  scripts/daily.sh  render.yaml
-.github/workflows/  ci.yml (every push)  daily.yml (08:00 run + digest)
+.github/workflows/  ci.yml (every push)  daily.yml (07:17 run + digest)
 ```
 
 ## Private files

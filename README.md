@@ -43,7 +43,7 @@ flowchart LR
     GH["GitHub issues<br/>(job repos)"]
     BO["Company boards<br/>Greenhouse · Lever · Ashby"]
   end
-  subgraph Daily["Daily run (GitHub Actions, 08:00)"]
+  subgraph Daily["Daily run (GitHub Actions, 07:17)"]
     PF["Free prefilter"] --> EX["LLM extraction<br/>(capped per run)"] --> EV["Rules + score"]
     EV --> EM["Embeddings"]
   end

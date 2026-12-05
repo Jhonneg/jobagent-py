@@ -135,7 +135,7 @@ for server state, React Router 8, Recharts, oxlint. One backend, one frontend; t
   build the image, start `demo`, run `web/scripts/smoke.mjs`. No secrets.
 
 ## Hosting `[built]` stage 7, free tiers (deployed 2026-12-04)
-- **Daily run:** `.github/workflows/daily.yml`, cron `0 11 * * *` (08:00 BRT) + manual trigger; `pip install .`,
+- **Daily run:** `.github/workflows/daily.yml`, cron `17 10 * * *` (07:17 BRT, off the hour: GitHub delays runs at :00) + manual trigger; `pip install .`,
   `alembic upgrade head`, `jobagent run --notify`, `jobagent embed`. Secrets: `DATABASE_URL`, `OPENAI_API_KEY`,
   `DISCORD_WEBHOOK_URL`; variable `DASHBOARD_URL`. `concurrency` prevents overlapping runs; 20-minute timeout.
 - **Database:** Neon free Postgres (pgvector), project `jobagent`, aws-us-east-1, Postgres 17, branch `production`
