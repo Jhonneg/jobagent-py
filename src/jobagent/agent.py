@@ -21,13 +21,13 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, ToolMessage
 from langchain_core.tools import BaseTool
 
-DEFAULT_MODEL = "gpt-4o-mini"
+DEFAULT_MODEL = "gpt-4.1-mini"
 MAX_TOOL_CALLS = 6
 MAX_MODEL_CALLS = 8
 MAX_OUTPUT_TOKENS = 800  # per model call
-# gpt-4o-mini, USD per 1M tokens at the time of writing. Only used for the printed estimate.
-USD_PER_M_INPUT = 0.15
-USD_PER_M_OUTPUT = 0.60
+# gpt-4.1-mini, USD per 1M tokens at the time of writing. Only used for the printed estimate.
+USD_PER_M_INPUT = 0.40
+USD_PER_M_OUTPUT = 1.60
 
 SYSTEM_PROMPT = """You help Jhonne, a junior developer in Diadema (São Paulo, Brazil), with his job search.
 You answer questions about job postings he has collected and about the job market they show.

@@ -114,5 +114,5 @@ class ChatReply(BaseModel):
     tool_calls: list[dict[str, Any]]  # what the agent did, so the dashboard can show it
     input_tokens: int
     output_tokens: int
-    cost_usd: float  # estimate (gpt-4o-mini prices)
+    cost_usd: float  # estimate (gpt-4.1-mini prices)
     stopped_by_limit: bool

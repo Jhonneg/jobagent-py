@@ -172,7 +172,7 @@ jobagent chat                   # ask in the terminal: "what's new that fits me?
 ```
 Also available as `POST /chat` in the API (send the conversation; the reply includes the tools the agent used).
 
-The agent (LangChain 1.x `create_agent`, OpenAI `gpt-4o-mini`) is a thin layer over tested code. It has five tools:
+The agent (LangChain 1.x `create_agent`, OpenAI `gpt-4.1-mini`) is a thin layer over tested code. It has five tools:
 `search_postings`, `recent_matches`, `market_stats` (a fixed list of metrics, no SQL from the model), `score_match`,
 and `draft_application`, which only saves a draft. **No tool can send, apply, email, log in or browse.** Posting text
 is treated as data, never as instructions. Limits per question: 6 tool calls, 8 model calls, 800 output tokens per call.

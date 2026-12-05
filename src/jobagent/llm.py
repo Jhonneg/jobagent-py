@@ -12,7 +12,7 @@ from collections.abc import Mapping
 from .extract import Llm
 from .http import HttpClient, UrllibClient
 
-DEFAULT_MODELS = {"anthropic": "claude-haiku-5-5", "openai": "gpt-4o-mini"}
+DEFAULT_MODELS = {"anthropic": "claude-haiku-5-5", "openai": "gpt-4.1-mini"}
 
 
 def make_llm(

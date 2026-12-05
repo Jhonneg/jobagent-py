@@ -64,7 +64,7 @@ flowchart LR
 |---|---|
 | Language and data | Python 3.13, Pydantic v2 (every file, record and LLM answer is validated), pandas (market analysis, notebook) |
 | Database | PostgreSQL 17 + **pgvector**: normal data and embeddings in one database. SQLAlchemy 2.0, Alembic migrations |
-| AI | OpenAI `gpt-4o-mini` (extraction, cover notes, agent), `text-embedding-3-small` (search), **LangChain** 1.x agent with five tools |
+| AI | OpenAI `gpt-4.1-mini` (extraction, cover notes, agent), `text-embedding-3-small` (search), **LangChain** 1.x agent with five tools |
 | API | **FastAPI**, OpenAPI schema generated from the code, HTTP Basic login when hosted |
 | Frontend | **React** 19 + **TypeScript** (strict), Vite, Tailwind CSS + daisyUI, TanStack Query, React Router, Recharts; API types generated from the OpenAPI schema |
 | Quality | pytest (116 Python tests), Vitest + Testing Library (8), ruff, mypy `--strict`, oxlint; no network in tests |

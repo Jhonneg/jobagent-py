@@ -75,7 +75,7 @@ CORS allows only `http://localhost:5173` (the stage 5 Vite dev server). OpenAPI 
 ## Agent `[built]` in stage 4
 LangChain 1.x (`langchain` 1.5, checked against the installed source): `create_agent(model, tools, system_prompt, middleware)`
 with `ToolCallLimitMiddleware(run_limit=6, exit_behavior="end")` and `ModelCallLimitMiddleware(run_limit=8)`. Model: OpenAI
-`gpt-4o-mini` (temperature 0, 800 output tokens per call), also used for drafting cover notes (he said). `JobAgent.ask` returns the
+`gpt-4.1-mini` (temperature 0; was gpt-4o-mini until 2026-12-04, 800 output tokens per call), also used for drafting cover notes (he said). `JobAgent.ask` returns the
 answer, the tool calls made, tokens and estimated cost; history keeps only human/assistant text between questions.
 Tools (`agent_tools.py`, all read-only except `draft_application`, which only writes a draft):
 - `search_postings(query, only_matches, limit)`: semantic search (pgvector), keyword fallback without the database; 200-char snippets.

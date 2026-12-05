@@ -258,7 +258,7 @@ def main(
     *,
     env: dict[str, str] | None = None,
     http: HttpClient | None = None,
-    chat_model: Any = None,  # tests pass a scripted fake; real use builds gpt-4o-mini from the env
+    chat_model: Any = None,  # tests pass a scripted fake; real use builds gpt-4.1-mini from the env
 ) -> int:
     args = _parser().parse_args(argv)
     env = dict(os.environ) if env is None else env

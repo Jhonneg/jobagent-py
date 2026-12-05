@@ -140,7 +140,7 @@ def test_agent_calls_a_tool_then_answers_and_reports_cost(tools):
     assert answer.text == f"3 new matches; the best is {JOB1}."
     assert answer.tool_calls == [{"name": "recent_matches", "args": {"days": 7}}]
     assert (answer.input_tokens, answer.output_tokens) == (1000, 100)
-    assert answer.cost_usd == pytest.approx((1000 * 0.15 + 100 * 0.60) / 1_000_000)
+    assert answer.cost_usd == pytest.approx((1000 * 0.40 + 100 * 1.60) / 1_000_000)
     assert not answer.stopped_by_limit
     assert [m.type for m in history] == ["human", "ai"]  # tool chatter is not carried into the next question
 
