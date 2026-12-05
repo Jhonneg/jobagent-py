@@ -1,12 +1,14 @@
 """Agent tests with a scripted fake chat model: no network, no OpenAI key, deterministic."""
 
 import itertools
+import json
 
 import pytest
 from fastapi.testclient import TestClient
 from helpers import FIXTURE_FILE, NOW, ROOT, MemoryVectors, fixture_postings, make_job
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, AIMessageChunk
+from langchain_core.outputs import ChatGenerationChunk
 
 from jobagent.agent import MAX_TOOL_CALLS, SYSTEM_PROMPT, JobAgent
 from jobagent.agent_tools import MARKET_METRICS, ToolContext, build_tools
@@ -26,6 +28,25 @@ class ScriptedModel(GenericFakeChatModel):
 
     def bind_tools(self, tools, **kwargs):  # noqa: ANN001, ANN003, ANN201
         return self
+
+    def _stream(self, messages, stop=None, run_manager=None, **kwargs):  # noqa: ANN001, ANN003, ANN202
+        """When the agent streams: text word by word, a tool call in one piece (the base fake cannot
+        stream tool calls). Reporting each piece to run_manager is what makes LangGraph see the tokens."""
+        message = next(self.messages)
+        if message.tool_calls:
+            pieces = [AIMessageChunk(content="", tool_call_chunks=[
+                {"name": c["name"], "args": json.dumps(c["args"]), "id": c["id"], "index": i, "type": "tool_call_chunk"}
+                for i, c in enumerate(message.tool_calls)
+            ])]  # fmt: skip
+        else:
+            words = str(message.content).split(" ")
+            pieces = [AIMessageChunk(content=w if i == 0 else " " + w) for i, w in enumerate(words)]
+        pieces[-1].usage_metadata = message.usage_metadata  # tokens come with the last piece, as OpenAI's do
+        for piece in pieces:
+            chunk = ChatGenerationChunk(message=piece)
+            if run_manager:
+                run_manager.on_llm_new_token(str(piece.content), chunk=chunk)
+            yield chunk
 
 
 def calls(name: str, args: dict, call_id: str = "c1") -> AIMessage:
@@ -145,6 +166,29 @@ def test_agent_calls_a_tool_then_answers_and_reports_cost(tools):
     assert [m.type for m in history] == ["human", "ai"]  # tool chatter is not carried into the next question
 
 
+def test_streaming_yields_tokens_and_tools_then_the_same_answer_as_ask(tools):
+    model = ScriptedModel(messages=iter([
+        calls("recent_matches", {"days": 7}),
+        say("**3** new matches today", tokens=(1000, 100)),
+    ]))  # fmt: skip
+    events = list(JobAgent(model, list(tools.values())).stream("what's new?"))
+    assert [(e.kind, e.text) for e in events[:-1]] == [
+        ("tool", "recent_matches"), ("token", "**3**"), ("token", " new"), ("token", " matches"), ("token", " today"),
+    ]  # fmt: skip
+    done = events[-1].answer
+    assert events[-1].kind == "done" and done is not None
+    assert done.text == "**3** new matches today"
+    assert done.tool_calls == [{"name": "recent_matches", "args": {"days": 7}}]
+    assert (done.input_tokens, done.output_tokens) == (1000, 100)
+
+
+def test_a_streamed_run_stopped_by_the_limit_ends_with_the_plain_message(tools):
+    endless = (calls("market_stats", {"metric": "top_skills"}, call_id=f"c{i}") for i in itertools.count())
+    events = list(JobAgent(ScriptedModel(messages=endless), list(tools.values())).stream("loop"))
+    assert events[-1].answer is not None and events[-1].answer.stopped_by_limit
+    assert events[-1].answer.text.startswith("I stopped after 6 tool calls")
+
+
 def test_a_looping_model_is_stopped_by_the_tool_call_limit(tools):
     endless = (calls("market_stats", {"metric": "top_skills"}, call_id=f"c{i}") for i in itertools.count())
     agent = JobAgent(ScriptedModel(messages=endless), list(tools.values()))
@@ -189,6 +233,52 @@ def test_chat_endpoint(repo, tools):
     assert client.post("/chat", json={"messages": [messages[0]] * 21}).status_code == 422  # too long
     no_agent = TestClient(create_app(ApiDeps(repo=repo, master_path=MASTER)))
     assert no_agent.post("/chat", json={"messages": messages}).status_code == 409
+
+
+def sse_events(body: str) -> list[tuple[str, dict]]:
+    """Parse a Server-Sent Events body into (event, data) pairs."""
+    out = []
+    for block in body.strip().split("\n\n"):
+        fields = dict(line.split(": ", 1) for line in block.splitlines())
+        out.append((fields["event"], json.loads(fields["data"])))
+    return out
+
+
+def test_chat_stream_endpoint_sends_tokens_then_the_final_reply(repo, tools):
+    model = ScriptedModel(
+        messages=iter([calls("market_stats", {"metric": "work_mode"}), say("Mostly\non-site.")])
+    )
+    deps = ApiDeps(repo=repo, master_path=MASTER, agent=JobAgent(model, list(tools.values())))
+    client = TestClient(create_app(deps))
+    messages = [{"role": "user", "content": "remote or on-site?"}]
+    res = client.post("/chat/stream", json={"messages": messages})
+    assert res.status_code == 200
+    assert res.headers["content-type"].startswith("text/event-stream")
+    events = sse_events(res.text)
+    assert events[0] == ("tool", {"name": "market_stats"})
+    assert "".join(d["text"] for e, d in events if e == "token") == "Mostly\non-site."  # newline kept in JSON
+    kind, reply = events[-1]
+    assert kind == "done" and reply["answer"] == "Mostly\non-site."
+    assert reply["tool_calls"] == [{"name": "market_stats", "args": {"metric": "work_mode"}}]
+
+    no_agent = TestClient(create_app(ApiDeps(repo=repo, master_path=MASTER)))
+    assert no_agent.post("/chat/stream", json={"messages": messages}).status_code == 409  # before streaming
+    bad = [{"role": "assistant", "content": "hi"}]
+    assert client.post("/chat/stream", json={"messages": bad}).status_code == 422
+
+
+def test_a_failure_midway_becomes_an_error_event(repo, tools):
+    class Broken(ScriptedModel):
+        def _stream(self, *args, **kwargs):  # noqa: ANN002, ANN003, ANN202
+            raise RuntimeError("secret detail that must not reach the page")
+
+    deps = ApiDeps(
+        repo=repo, master_path=MASTER, agent=JobAgent(Broken(messages=iter([])), list(tools.values()))
+    )
+    res = TestClient(create_app(deps)).post(
+        "/chat/stream", json={"messages": [{"role": "user", "content": "hi"}]}
+    )
+    assert sse_events(res.text) == [("error", {"detail": "the agent failed: RuntimeError"})]
 
 
 def test_chat_command_in_the_terminal(tmp_path, monkeypatch, capsys):

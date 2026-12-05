@@ -135,6 +135,7 @@ jobagent serve                  # http://127.0.0.1:8000 ; try every endpoint at 
 | `GET /search?q=&status=&limit=` | semantic search (needs the database and `jobagent embed`) |
 | `GET /stats/skills`, `/stats/missing-skills`, `/stats/market` | the `analyze` numbers as JSON |
 | `POST /chat` | ask the agent (stage 4); 409 without `OPENAI_API_KEY` |
+| `POST /chat/stream` | the same, streamed as Server-Sent Events (`token`, `tool`, then `done` with the full reply, or `error`); the dashboard uses this |
 
 Job ids contain `/` and `#` (`github:backend-br/vagas#123`): send `#` as `%23`. The API does not collect postings:
 runs stay `jobagent run`. It listens on 127.0.0.1 only and has **no login**: add authentication before ever exposing it
@@ -153,7 +154,8 @@ After `npm run build`, `jobagent serve` also serves the built dashboard at http:
 Pages: **Matches** (passed, not yet saved or dismissed), **Saved**, **Rejected** (with the reasons, to tune
 `config.json`), **Dismissed**, a **job page** (why it passed or failed, your stack highlighted, *Prepare application*:
 cover note + claim-check warnings + CV preview), **Stats** (skills, skills you don't list, work mode, distance,
-postings per week) and **Chat** (the agent, with the tools it used and the cost of each answer).
+postings per week) and **Chat** (the agent, with the tools it used and the cost of each answer). Chat answers stream in
+as the model writes them and are rendered as Markdown (no raw HTML, no images, only https links).
 Save / Dismiss / Restore are states you set; nothing is ever sent.
 
 Built with React + TypeScript (Vite), Tailwind CSS + daisyUI (coffee theme), TanStack Query, React Router and Recharts.

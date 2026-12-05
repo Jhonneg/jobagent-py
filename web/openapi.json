@@ -461,6 +461,38 @@
     }
    }
   },
+  "/chat/stream": {
+   "post": {
+    "summary": "Chat Stream",
+    "description": "Same as /chat, but the answer arrives as Server-Sent Events while the model writes it.\n\nEvents (each `data:` is JSON): `token` {\"text\"}: more answer text; `tool` {\"name\"}: a tool is\nbeing called; `done`: a ChatReply, the final answer to show (it replaces the streamed text);\n`error` {\"detail\"}: the agent failed midway. Errors found before streaming (no agent, bad\nrequest) are normal 409/422 JSON responses.",
+    "operationId": "chat_stream_chat_stream_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChatRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/stats/skills": {
    "get": {
     "summary": "Skills",

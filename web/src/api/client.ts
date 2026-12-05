@@ -2,6 +2,7 @@
  * A small typed client for the job-agent API. The types come from the API's OpenAPI schema
  * (`npm run gen:api` regenerates src/api/schema.ts), so a backend change shows up as a type error here.
  */
+import { readSse } from '../lib/sse'
 import type { components, paths } from './schema'
 
 type Schemas = components['schemas']
@@ -29,14 +30,37 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function send(path: string, init?: RequestInit): Promise<Response> {
   const res = await fetch(API_URL + path, { ...init, headers: { 'content-type': 'application/json', ...init?.headers } })
   if (!res.ok) {
     const body: unknown = await res.json().catch(() => null)
     const detail = body && typeof body === 'object' && 'detail' in body ? String(body.detail) : res.statusText
     throw new ApiError(res.status, detail)
   }
-  return (await res.json()) as T
+  return res
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  return (await (await send(path, init)).json()) as T
+}
+
+/** What POST /chat/stream sends, in order: tokens and tool names while the agent works, then one `done`. */
+export type ChatEvent =
+  | { type: 'token'; text: string }
+  | { type: 'tool'; name: string }
+  | { type: 'done'; reply: ChatReply }
+
+/** Streams one answer. Errors before the stream starts (409, 422) throw ApiError; a failure midway throws too. */
+export async function* chatStream(messages: ChatMessage[], signal?: AbortSignal): AsyncGenerator<ChatEvent> {
+  const res = await send('/chat/stream', { method: 'POST', body: JSON.stringify({ messages }), signal })
+  if (!res.body) throw new ApiError(500, 'the server sent no stream')
+  for await (const { event, data } of readSse(res.body)) {
+    const payload = JSON.parse(data) as Record<string, unknown>
+    if (event === 'token') yield { type: 'token', text: String(payload.text) }
+    else if (event === 'tool') yield { type: 'tool', name: String(payload.name) }
+    else if (event === 'done') yield { type: 'done', reply: payload as unknown as ChatReply }
+    else if (event === 'error') throw new ApiError(500, String(payload.detail))
+  }
 }
 
 /** "/jobs/github%3Abackend-br%2Fvagas%2312493": every special character (including "/" and "#") is encoded. */

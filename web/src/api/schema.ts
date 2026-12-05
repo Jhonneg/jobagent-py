@@ -155,6 +155,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/chat/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Chat Stream
+         * @description Same as /chat, but the answer arrives as Server-Sent Events while the model writes it.
+         *
+         *     Events (each `data:` is JSON): `token` {"text"}: more answer text; `tool` {"name"}: a tool is
+         *     being called; `done`: a ChatReply, the final answer to show (it replaces the streamed text);
+         *     `error` {"detail"}: the agent failed midway. Errors found before streaming (no agent, bad
+         *     request) are normal 409/422 JSON responses.
+         */
+        post: operations["chat_stream_chat_stream_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/stats/skills": {
         parameters: {
             query?: never;
@@ -787,6 +812,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ChatReply"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    chat_stream_chat_stream_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

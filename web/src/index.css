@@ -3,3 +3,16 @@
 @plugin "daisyui" {
   themes: coffee --default;
 }
+
+/* Agent answers rendered from Markdown (components/Markdown.tsx). Tailwind resets list and heading styles,
+   so the few elements the agent uses get theirs back here. */
+.markdown > * + * { margin-top: 0.5em; }
+.markdown ul { list-style: disc; padding-left: 1.25em; }
+.markdown ol { list-style: decimal; padding-left: 1.25em; }
+.markdown li + li { margin-top: 0.2em; }
+.markdown h1, .markdown h2, .markdown h3 { font-weight: 700; }
+.markdown code { font-family: ui-monospace, monospace; font-size: 0.9em; padding: 0 0.25em; border-radius: 0.25em; background: color-mix(in oklab, currentColor 12%, transparent); }
+.markdown pre { overflow-x: auto; }
+.markdown blockquote { border-left: 3px solid currentColor; padding-left: 0.75em; opacity: 0.8; }
+.markdown table { border-collapse: collapse; display: block; overflow-x: auto; }
+.markdown th, .markdown td { border: 1px solid color-mix(in oklab, currentColor 25%, transparent); padding: 0.2em 0.5em; text-align: left; }

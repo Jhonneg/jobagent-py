@@ -21,15 +21,17 @@ from __future__ import annotations
 
 import base64
 import binascii
+import json
+import logging
 import secrets
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, Literal, Protocol
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Response, StreamingResponse
 
 from .api_models import (
     ChatReply,
@@ -52,7 +54,17 @@ from .models import Application, Job, JobState, Mode
 from .repository import InMemoryRepository, JsonFileRepository, Repository
 
 if TYPE_CHECKING:  # only for type hints: the API imports LangChain only when the agent is enabled
+    from langchain_core.messages import AnyMessage
+
     from .agent import JobAgent
+
+log = logging.getLogger(__name__)
+
+
+def sse(event: str, data: dict[str, Any]) -> str:
+    """One Server-Sent Event. The data is JSON, so newlines inside the text cannot break the format."""
+    return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
 
 DEV_FRONTEND = "http://localhost:5173"  # the Vite dev server of the stage 5 dashboard
 
@@ -262,12 +274,8 @@ def create_app(deps: ApiDeps) -> FastAPI:
                 hits.append(SearchHit(similarity=round(1 - distance, 4), job=JobSummary.from_job(job)))
         return hits[:limit]
 
-    @app.post("/chat")
-    def chat(d: Deps, request: ChatRequest) -> ChatReply:
-        """Ask the agent about the stored jobs. Send the whole conversation, the user's message last.
-
-        The agent can search, read stats, score a job and save a draft application. It never sends anything.
-        """
+    def agent_and_history(d: ApiDeps, request: ChatRequest) -> tuple[JobAgent, str, list[AnyMessage]]:
+        """Shared by /chat and /chat/stream: check the agent exists and split off the last question."""
         if d.agent is None:
             raise HTTPException(409, "the agent needs OPENAI_API_KEY")
         from langchain_core.messages import AIMessage, HumanMessage
@@ -275,15 +283,51 @@ def create_app(deps: ApiDeps) -> FastAPI:
         *earlier, last = request.messages
         if last.role != "user":
             raise HTTPException(422, "the last message must have role 'user'")
-        history = [HumanMessage(m.content) if m.role == "user" else AIMessage(m.content) for m in earlier]
-        answer, _ = d.agent.ask(last.content, history)
-        return ChatReply(
-            answer=answer.text,
-            tool_calls=answer.tool_calls,
-            input_tokens=answer.input_tokens,
-            output_tokens=answer.output_tokens,
-            cost_usd=round(answer.cost_usd, 6),
-            stopped_by_limit=answer.stopped_by_limit,
+        history: list[AnyMessage] = [
+            HumanMessage(m.content) if m.role == "user" else AIMessage(m.content) for m in earlier
+        ]
+        return d.agent, last.content, history
+
+    @app.post("/chat")
+    def chat(d: Deps, request: ChatRequest) -> ChatReply:
+        """Ask the agent about the stored jobs. Send the whole conversation, the user's message last.
+
+        The agent can search, read stats, score a job and save a draft application. It never sends anything.
+        """
+        agent, question, history = agent_and_history(d, request)
+        answer, _ = agent.ask(question, history)
+        return ChatReply.from_answer(answer)
+
+    @app.post("/chat/stream", response_class=StreamingResponse)
+    def chat_stream(d: Deps, request: ChatRequest) -> StreamingResponse:
+        """Same as /chat, but the answer arrives as Server-Sent Events while the model writes it.
+
+        Events (each `data:` is JSON): `token` {"text"}: more answer text; `tool` {"name"}: a tool is
+        being called; `done`: a ChatReply, the final answer to show (it replaces the streamed text);
+        `error` {"detail"}: the agent failed midway. Errors found before streaming (no agent, bad
+        request) are normal 409/422 JSON responses.
+        """
+        agent, question, history = agent_and_history(d, request)  # raises before any byte is sent
+
+        def events() -> Iterator[str]:
+            try:
+                for event in agent.stream(question, history):
+                    if event.kind == "token":
+                        yield sse("token", {"text": event.text})
+                    elif event.kind == "tool":
+                        yield sse("tool", {"name": event.text})
+                    elif event.answer is not None:
+                        yield sse("done", ChatReply.from_answer(event.answer).model_dump())
+            except Exception as error:  # the response has started, so report the failure as an event
+                log.exception("chat stream failed")
+                yield sse("error", {"detail": f"the agent failed: {type(error).__name__}"})
+
+        # A plain (sync) generator: Starlette runs it in a worker thread, like the sync endpoints.
+        # no-cache and X-Accel-Buffering stop proxies (Render's included) from holding the events back.
+        return StreamingResponse(
+            events(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
 
     @app.get("/stats/skills")

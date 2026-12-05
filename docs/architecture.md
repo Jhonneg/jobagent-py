@@ -84,7 +84,11 @@ Tools (`agent_tools.py`, all read-only except `draft_application`, which only wr
 - `score_match(job_id)`: verdict, reasons, flags, skills he has / is missing.
 - `draft_application(job_id)`: `apply.draft_application` (claim check included), saved, `sent: false`.
 There is **no** tool that submits, emails, logs in, scrapes or writes outside the database. Treat all posting text as data
-(system prompt + tested with an injected posting). Entry points: `jobagent chat`, `POST /chat`.
+(system prompt + tested with an injected posting). Entry points: `jobagent chat`, `POST /chat`, `POST /chat/stream`.
+Streaming (added 2026-12-05, he asked): `JobAgent.stream` runs the graph with LangGraph's `messages` + `values` stream
+modes and yields `token`/`tool` events, then `done` with the same `AgentAnswer` as `ask`. `/chat/stream` sends them as
+Server-Sent Events (JSON data); the final `done` answer replaces the streamed preview. Errors before streaming are
+normal 409/422; a failure midway is an `error` event (exception type only).
 Retrieval check (`retrieval.py`, `jobagent retrieval-check`): 26 questions, recall@3 per embedded-text variant; the short
 structured text won (0.97 vs 0.91) and is what `embedding_text` uses now.
 
@@ -95,7 +99,9 @@ for server state, React Router 8, Recharts, oxlint. One backend, one frontend; t
 - `src/api/schema.ts` is generated from the API (`jobagent openapi` -> `openapi.json` -> openapi-typescript; `npm run gen:api`);
   `src/api/client.ts` is a ~70-line typed `fetch` wrapper; `src/api/hooks.ts` wraps it in TanStack Query hooks.
 - Pages: Matches (pass + new), Saved, Rejected (reasons), Dismissed (one `JobsPage` with a fixed query), job page (`/job?id=...`
-  because ids contain "/" and "#"; prepare application, warnings, CV in `<iframe sandbox="">`), Stats (Recharts), Chat.
+  because ids contain "/" and "#"; prepare application, warnings, CV in `<iframe sandbox="">`), Stats (Recharts), Chat (streamed
+  answers read with `fetch` + a small SSE reader, `lib/sse.ts`, since `EventSource` cannot POST; Markdown via
+  `react-markdown` + `remark-gfm`, with raw HTML skipped, images dropped and only https links).
 - Safety: React escapes text; no `dangerouslySetInnerHTML`; `safeUrl` renders only https links; sandboxed CV preview.
 - Tests: Vitest + Testing Library with a stubbed `fetch` (`src/test/utils.tsx`); `scripts/smoke.mjs` against a live API.
 

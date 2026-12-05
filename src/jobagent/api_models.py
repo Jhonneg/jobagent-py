@@ -7,11 +7,14 @@ Details reuse the domain `Job` model, so the API returns the same shape the CLI 
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Generic, Literal, TypeVar
+from typing import TYPE_CHECKING, Any, Generic, Literal, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from .models import Job, JobState, Mode
+
+if TYPE_CHECKING:  # the agent module imports LangChain; the API loads it only when the agent is enabled
+    from .agent import AgentAnswer
 
 T = TypeVar("T")
 
@@ -116,3 +119,14 @@ class ChatReply(BaseModel):
     output_tokens: int
     cost_usd: float  # estimate (gpt-4.1-mini prices)
     stopped_by_limit: bool
+
+    @classmethod
+    def from_answer(cls, answer: AgentAnswer) -> ChatReply:
+        return cls(
+            answer=answer.text,
+            tool_calls=answer.tool_calls,
+            input_tokens=answer.input_tokens,
+            output_tokens=answer.output_tokens,
+            cost_usd=round(answer.cost_usd, 6),
+            stopped_by_limit=answer.stopped_by_limit,
+        )

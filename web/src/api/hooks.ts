@@ -27,5 +27,3 @@ export function usePrepare(id: string) {
     onSuccess: () => client.invalidateQueries({ queryKey: ['job', id] }),
   })
 }
-
-export const useChat = () => useMutation({ mutationFn: api.chat })
