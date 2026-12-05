@@ -453,6 +453,26 @@ export interface components {
             /** Reasons */
             reasons: string[];
         };
+        /**
+         * KeywordHit
+         * @description One keyword the posting asks for, and whether the CV covers it (see ats.py).
+         */
+        KeywordHit: {
+            /** Keyword */
+            keyword: string;
+            /** Term */
+            term: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "tech" | "topic" | "soft" | "language";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "on_cv" | "in_facts" | "missing";
+        };
         /** MarketStats */
         MarketStats: {
             /** Jobs */
@@ -509,6 +529,12 @@ export interface components {
             };
             /** Matched Tech */
             matched_tech: string[];
+            /** Posting Terms */
+            posting_terms: {
+                [key: string]: string;
+            };
+            /** Keywords */
+            keywords: components["schemas"]["KeywordHit"][];
         };
         /** SkillCount */
         SkillCount: {

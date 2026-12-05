@@ -1,6 +1,7 @@
 import { useSearchParams } from 'react-router'
 import { api } from '../api/client'
 import { useJob, usePrepare } from '../api/hooks'
+import KeywordReport from '../components/KeywordReport'
 import StateActions from '../components/StateActions'
 import { safeUrl } from '../lib/safeUrl'
 import { jobDates } from '../lib/dates'
@@ -82,6 +83,7 @@ export default function JobPage() {
               ) : (
                 <div className="alert alert-success">The claim check found nothing your profile does not support.</div>
               )}
+              <KeywordReport keywords={app.selection.keywords} />
               <pre className="whitespace-pre-wrap rounded-box bg-base-200 p-4 font-sans">{app.cover}</pre>
               <p className="text-xs opacity-60">
                 {app.used_llm ? 'Written by the LLM from your facts' : 'Template note (no LLM)'} · {app.lang} · {new Date(app.generated_at).toLocaleString()}

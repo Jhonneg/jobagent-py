@@ -22,6 +22,9 @@ hosting) small enough that I can explain every part.
   Plain rules from `config.json` then reject, flag and score it from 0 to 100, including commute time.
 - **Prepares applications honestly.** The CV and cover note are built only from facts in my own `master.json`
   (selecting and reordering is allowed, adding is not), and a claim check flags anything that isn't backed by it.
+  For applicant tracking systems (ATS), the CV uses the posting's own words for skills I have ("NodeJS", "APIs
+  RESTful") and the job page reports which of the posting's keywords the CV covers. Keywords I lack are listed as gaps,
+  never added.
 - **Lets me explore.** A React dashboard (matches, saved, rejected with reasons, stats, sort and filters), semantic
   search, and a chat agent: "what's new that fits me?", "which skill am I missing most?".
 - **Runs on its own.** Every morning a scheduled job collects new postings and posts the new matches to Discord.
@@ -151,6 +154,7 @@ src/jobagent/   the Python package
   embeddings.py   embeddings               agent.py, agent_tools.py          the chat agent and its tools
   api.py          FastAPI app              notify.py    the Discord digest
   apply.py        CV, cover note, claim check              cli.py            the `jobagent` command
+  ats.py          ATS keyword matching (plain code, no LLM)
 web/            React dashboard (Vite, TypeScript)
 migrations/     Alembic          tests/       pytest, fixtures, fake HTTP
 docs/           context, architecture, stage plans, the how-to guide

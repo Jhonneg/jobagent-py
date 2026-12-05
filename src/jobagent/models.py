@@ -105,6 +105,7 @@ class Experience(_FileModel):
     place: str = ""
     bullets: list[str]
     link: str | None = None
+    show_on_cv: bool = True  # false: still one of his facts, but left off the CV (e.g. the painter job)
 
 
 class Education(_FileModel):
@@ -184,6 +185,17 @@ class Verdict(_Record):
     overlap: list[str] = Field(default_factory=list)
 
 
+class KeywordHit(_Record):
+    """One keyword the posting asks for, and whether the CV covers it (see ats.py)."""
+
+    keyword: str  # our name for it, e.g. "Node.js"
+    term: str  # how the posting writes it, e.g. "NodeJS"
+    kind: Literal["tech", "topic", "soft", "language"]
+    # on_cv: the CV contains it. in_facts: master.json backs it up, but this CV does not show it.
+    # missing: not in his facts, so it is never added (a gap to know about, not to hide).
+    status: Literal["on_cv", "in_facts", "missing"]
+
+
 class Selection(_Record):
     """Which true facts from master.json a given job should see."""
 
@@ -191,6 +203,10 @@ class Selection(_Record):
     project_ids: list[str]
     skills: dict[str, list[str]]
     matched_tech: list[str] = Field(default_factory=list)
+    # Keywords the posting uses that his facts back up: {keyword: the posting's spelling}. The CV and the
+    # cover note use these spellings. Empty in drafts made before keyword matching existed.
+    posting_terms: dict[str, str] = Field(default_factory=dict)
+    keywords: list[KeywordHit] = Field(default_factory=list)  # filled when the application is drafted
 
 
 class Application(_Record):

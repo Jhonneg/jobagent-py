@@ -1175,6 +1175,46 @@
     ],
     "title": "JobSummary"
    },
+   "KeywordHit": {
+    "properties": {
+     "keyword": {
+      "type": "string",
+      "title": "Keyword"
+     },
+     "term": {
+      "type": "string",
+      "title": "Term"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "tech",
+       "topic",
+       "soft",
+       "language"
+      ],
+      "title": "Kind"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "on_cv",
+       "in_facts",
+       "missing"
+      ],
+      "title": "Status"
+     }
+    },
+    "type": "object",
+    "required": [
+     "keyword",
+     "term",
+     "kind",
+     "status"
+    ],
+    "title": "KeywordHit",
+    "description": "One keyword the posting asks for, and whether the CV covers it (see ats.py)."
+   },
    "MarketStats": {
     "properties": {
      "jobs": {
@@ -1309,6 +1349,20 @@
       },
       "type": "array",
       "title": "Matched Tech"
+     },
+     "posting_terms": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "type": "object",
+      "title": "Posting Terms"
+     },
+     "keywords": {
+      "items": {
+       "$ref": "#/components/schemas/KeywordHit"
+      },
+      "type": "array",
+      "title": "Keywords"
      }
     },
     "type": "object",
@@ -1316,7 +1370,9 @@
      "variant",
      "project_ids",
      "skills",
-     "matched_tech"
+     "matched_tech",
+     "posting_terms",
+     "keywords"
     ],
     "title": "Selection",
     "description": "Which true facts from master.json a given job should see."

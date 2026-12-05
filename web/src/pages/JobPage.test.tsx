@@ -22,7 +22,14 @@ test('prepare shows the cover note, highlights claim-check warnings and previews
     [`GET /jobs/${ID}`]: () => job,
     [`POST /jobs/${ID}/prepare`]: () => ({
       generated_at: '2026-12-02T12:00:00Z', lang: 'pt', used_llm: true, cover: 'Olá, equipe da MKdigital!',
-      selection: { variant: 'backend', project_ids: [], skills: {}, matched_tech: [] },
+      selection: {
+        variant: 'backend', project_ids: [], skills: {}, matched_tech: [], posting_terms: { 'Node.js': 'NodeJS' },
+        keywords: [
+          { keyword: 'Node.js', term: 'NodeJS', kind: 'tech', status: 'on_cv' },
+          { keyword: 'WebSockets', term: 'WebSockets', kind: 'tech', status: 'in_facts' },
+          { keyword: 'Java', term: 'Java', kind: 'tech', status: 'missing' },
+        ],
+      },
       warnings: ['Mentions "java", which is not in your facts. Remove or confirm.'],
     }),
   })
@@ -34,6 +41,9 @@ test('prepare shows the cover note, highlights claim-check warnings and previews
 
   expect(await screen.findByText('Olá, equipe da MKdigital!')).toBeInTheDocument()
   expect(screen.getByRole('alert')).toHaveTextContent('"java", which is not in your facts')
+  const report = screen.getByRole('region', { name: 'ATS keywords' })
+  expect(report).toHaveTextContent('ATS keywords: 1 of 3 on your CV')
+  expect(report).toHaveTextContent(/On your CV.*NodeJS.*In your profile, not on this CV.*WebSockets.*Not in your profile.*Java/)
   const frame = screen.getByTitle('CV preview')
   expect(frame).toHaveAttribute('sandbox', '')
   expect(frame.getAttribute('src')).toContain('/cv')

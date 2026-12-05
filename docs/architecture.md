@@ -15,7 +15,18 @@ sources (GitHub issues, Greenhouse/Lever/Ashby, optional Gupy)
    -> 7 store Job                    Repository: JSON file, or Postgres when DATABASE_URL is set
    -> 8 embed posting text           `jobagent embed`: OpenAI text-embedding-3-small into pgvector
    -> 9 serve: CLI, HTTP API (`jobagent serve`), chat agent (`jobagent chat`, `POST /chat`), React dashboard (`web/`)
-prepare (on demand): apply.select_for_job -> render_cv_html + cover note -> check_claims -> Application
+prepare (on demand): apply.select_for_job -> render_cv_html + cover note -> check_claims -> ats.report -> Application
+
+ATS keywords (added 2026-12-05, he asked; `ats.py`, plain code): `KEYWORDS` lists ~80 keywords (technologies, topics
+such as API or CI/CD, spoken languages, soft skills) with the spellings people use, matched on lowercase text without
+accents. `select_for_job` keeps the posting's keywords that his facts back up (`Selection.posting_terms`, keyword ->
+the posting's spelling), picks the 3 projects that share the most of them, and lists asked-for skills first. The CV
+writes an item in the posting's spelling only when the item is exactly that keyword ("Node.js" -> "NodeJS"; "AWS EC2"
+stays). `ats.report` checks the printed CV text: each posting keyword is `on_cv`, `in_facts` (true, but this CV does
+not show it) or `missing` (never added). Stored in `Selection.keywords` (jsonb: no migration). The cover prompt gets
+the same posting words as KEYWORDS.
+CV layout (he asked): his own PDF's: centred header with labelled links, Experiência, Projetos Pessoais (all bullets),
+Formação, Línguas, Habilidades; no summary; experience entries with `showOnCv: false` are left off (the painter job).
 ```
 A posting whose extraction fails is **not stored**, so the next run retries it. Free checks always run before any LLM call.
 

@@ -2,8 +2,9 @@
   "_notes": [
     "EXAMPLE FILE. Copy it to master.json and replace everything with your own facts: cp master.example.json master.json",
     "master.json is git-ignored because it holds your real contact details. The tests use this example file, so they run on a fresh clone.",
-    "This is the ONLY source of facts for CVs and cover notes. The agent may select and reorder these facts; it must never add new ones.",
-    "Fields: summaries are chosen by job type (backend / fullstack / ai); projects are picked by overlap with the job's stack."
+    "Updated 2026-12-05 from his CV PDF: Job Agent project, the four skill groups, PDF wording for the freelance job, RAG, meal plan, education and English.",
+    "Git, Tailwind CSS, Jest and AWS EC2 were kept at the end of the web skills (they were here before and are in the projects); remove them if you prefer the PDF's list exactly.",
+    "showOnCv: false keeps an entry in your facts but off the CV (the painter job)."
   ],
   "contact": {
     "name": "Alex Exemplo",
@@ -20,15 +21,89 @@
     "ai": "Desenvolvedor em transição de carreira, focado na construção de sistemas inteligentes e Agentes de IA com Python e TypeScript, em formação em Análise e Desenvolvimento de Sistemas (conclusão em dezembro de 2026). Inglês fluente. Busco oportunidade como desenvolvedor júnior."
   },
   "skills": {
-    "Desenvolvimento Web": ["HTML", "CSS", "JavaScript", "TypeScript", "React", "Next.js", "Node.js", "Express", "REST", "PostgreSQL", "MongoDB", "Tailwind CSS", "Jest"],
-    "DevOps": ["Git", "GitHub Actions", "Docker", "AWS EC2"],
-    "Python e IA": ["Python", "Pandas", "Jupyter Notebook", "LangChain", "Pinecone", "OpenAI API"]
+    "AI e Automação de Processos": [
+      "Python",
+      "automação de processos",
+      "LLMs",
+      "OpenAI API",
+      "RAG",
+      "LangChain",
+      "Pinecone",
+      "pgvector",
+      "FastAPI",
+      "Pydantic",
+      "Claude Code"
+    ],
+    "Análise de Dados": [
+      "Pandas",
+      "Jupyter Notebook",
+      "PostgreSQL"
+    ],
+    "Programação e Desenvolvimento Web": [
+      "Python",
+      "JavaScript",
+      "TypeScript",
+      "HTML",
+      "CSS",
+      "React",
+      "Next.js",
+      "Node.js",
+      "Express",
+      "REST",
+      "Docker",
+      "GitHub Actions",
+      "PostgreSQL",
+      "MongoDB",
+      "Git",
+      "Tailwind CSS",
+      "Jest",
+      "AWS EC2"
+    ],
+    "Soft Skills": [
+      "Pro-ativo",
+      "resolução de problemas",
+      "comunicação",
+      "gerenciamento de tempo",
+      "trabalho em equipe",
+      "lógica de programação"
+    ]
   },
   "projects": [
     {
+      "id": "job-agent",
+      "name": "Job Agent: automação de processos com AI para busca de vagas",
+      "tech": [
+        "Python",
+        "FastAPI",
+        "PostgreSQL (pgvector)",
+        "OpenAI API",
+        "LangChain",
+        "React",
+        "Docker",
+        "GitHub Actions"
+      ],
+      "bullets": [
+        "Automação de ponta a ponta: o pipeline coleta vagas de fontes públicas, usa LLM (IA) para extrair requisitos em campos validados (Pydantic) e aplica regras para filtrar e pontuar de 0 a 100. Roda todo dia no GitHub Actions e envia as novas vagas ao Discord.",
+        "Análise de dados das vagas com Pandas e Jupyter Notebook. Gera rascunhos de currículo e carta apenas com fatos de um arquivo-mestre, com verificação de afirmações, e nunca envia candidaturas sozinho.",
+        "Busca por similaridade com pgvector: embeddings de texto curto estruturado acertaram o top 3 em 0,97 das 26 perguntas de teste (0,91 com o texto completo), usando cerca de 1/15 dos tokens.",
+        "API FastAPI, dashboard React, agente de chat LangChain e 116 testes (pytest). Desenvolvido com apoio de ferramentas de AI (Claude Code) e revisado por etapas."
+      ],
+      "link": "https://github.com/Jhonneg/jobagent-py"
+    },
+    {
       "id": "planets-express",
       "name": "Planets Express",
-      "tech": ["Node.js", "Express", "MongoDB", "Jest", "Docker", "GitHub Actions", "AWS EC2", "React", "REST"],
+      "tech": [
+        "Node.js",
+        "Express",
+        "MongoDB",
+        "Jest",
+        "Docker",
+        "GitHub Actions",
+        "AWS EC2",
+        "React",
+        "REST"
+      ],
       "bullets": [
         "Desenvolvi uma API REST com Node.js e Express, integrando dados de lançamentos espaciais da SpaceX API e persistindo-os em MongoDB.",
         "Configurei CI/CD com GitHub Actions (testes unitários e deploy contínuo), containerizei a aplicação com Docker e fiz o deploy em uma instância AWS EC2.",
@@ -39,7 +114,15 @@
     {
       "id": "lina",
       "name": "Lina: aplicação full-stack desenvolvida com agentes de IA",
-      "tech": ["Next.js", "TypeScript", "PostgreSQL", "Drizzle ORM", "OpenAI API", "Three.js", "MCP"],
+      "tech": [
+        "Next.js",
+        "TypeScript",
+        "PostgreSQL",
+        "Drizzle ORM",
+        "OpenAI API",
+        "Three.js",
+        "MCP"
+      ],
       "bullets": [
         "Orquestrei agentes de IA ao longo do ciclo de desenvolvimento, utilizando-os para ideação, planejamento, decisões de arquitetura, implementação e evolução da aplicação.",
         "Integrei agentes ao PostgreSQL da aplicação por meio do Model Context Protocol (MCP), incorporando acesso a dados reais ao fluxo de desenvolvimento.",
@@ -50,7 +133,13 @@
     {
       "id": "microservices-ts",
       "name": "MicroservicesTS",
-      "tech": ["TypeScript", "Fastify", "RabbitMQ", "PostgreSQL", "Kong"],
+      "tech": [
+        "TypeScript",
+        "Fastify",
+        "RabbitMQ",
+        "PostgreSQL",
+        "Kong"
+      ],
       "bullets": [
         "Projeto de estudos em arquitetura de microsserviços com comunicação assíncrona, bancos de dados e API Gateway."
       ],
@@ -59,7 +148,14 @@
     {
       "id": "pong",
       "name": "Pong Multiplayer",
-      "tech": ["Node.js", "Express", "Socket.io", "HTML5 Canvas", "JavaScript", "Bun"],
+      "tech": [
+        "Node.js",
+        "Express",
+        "Socket.io",
+        "HTML5 Canvas",
+        "JavaScript",
+        "Bun"
+      ],
       "bullets": [
         "Desenvolvi um backend em Node.js com Express e Socket.io para estabelecer web sockets e gerenciar as conexões persistentes do multiplayer em tempo real.",
         "Implementei a sincronização contínua de estado (bola e raquetes) entre os clientes conectados e a criação automática de salas que conectam pares de jogadores.",
@@ -70,7 +166,13 @@
     {
       "id": "face-recognition",
       "name": "Reconhecedor de faces em Next.js",
-      "tech": ["Next.js", "React", "REST", "Tailwind CSS", "Clarifai API"],
+      "tech": [
+        "Next.js",
+        "React",
+        "REST",
+        "Tailwind CSS",
+        "Clarifai API"
+      ],
       "bullets": [
         "Desenvolvi uma interface responsiva com React/Next.js para submissão de URLs de imagens e exibição de resultados.",
         "Integrei uma API REST de terceiros (Clarifai) para envio e recebimento de dados de localização facial."
@@ -80,35 +182,47 @@
     {
       "id": "meal-plan",
       "name": "Gerador de refeições saudáveis em Python",
-      "tech": ["Python", "OpenAI API", "Jupyter Notebook", "Requests"],
+      "tech": [
+        "Python",
+        "OpenAI API (GPT-4, DALL-E 3, TTS)",
+        "Jupyter Notebook",
+        "Requests"
+      ],
       "bullets": [
-        "Integrei o GPT-4 via API para gerar planos de refeição personalizados a partir de metas calóricas e restrições dietéticas.",
-        "Combinei três APIs da OpenAI (GPT, DALL-E 3 e Text-to-Speech) em um fluxo único que gera texto, imagens ilustrativas e narração em áudio das receitas."
+        "Integrei o GPT-4, o DALL-E 3 e a API de Text-to-Speech da OpenAI em um único fluxo automatizado que gera planos de refeição personalizados por metas calóricas e restrições, com imagens e narração em áudio de cada receita.",
+        "Desenvolvido e demonstrado em Jupyter Notebook, com coleta de input e visualização imediata dos resultados."
       ],
       "link": "https://github.com/Jhonneg/py-meal-plan"
     },
     {
       "id": "rag-agent",
       "name": "Agente RAG com Streamlit",
-      "tech": ["Python", "LangChain", "Pinecone", "ChromaDB", "OpenAI API", "Streamlit"],
+      "tech": [
+        "Python",
+        "OpenAI (Embeddings)",
+        "LangChain",
+        "ChromaDB",
+        "Pinecone",
+        "Streamlit"
+      ],
       "bullets": [
-        "Desenvolvi uma arquitetura RAG com Python e LangChain para respostas contextuais baseadas em documentos PDF privados.",
-        "Implementei armazenamento vetorial com ChromaDB (local) e Pinecone (nuvem), com carregamento automatizado de PDFs e segmentação de texto (chunking).",
-        "Criei um dashboard em Streamlit para upload de documentos e interação em tempo real, e uma estimativa de custo de tokens antes de gerar os embeddings."
+        "Arquitetura de sistema RAG (Retrieval-Augmented Generation) para análise de documentos: estrutura em Python e LangChain para respostas contextuais baseadas em PDFs privados.",
+        "Bancos de dados vetoriais: ChromaDB (local) e Pinecone (nuvem) para busca por similaridade e recuperação de dados.",
+        "Pipeline de dados: carregamento automatizado de PDFs e text chunking para otimizar a janela de contexto do LLM e a qualidade dos embeddings.",
+        "Interface em Streamlit para upload de documentos e interação em tempo real com a IA, com estimativa de custo por tokens via API da OpenAI antes de gerar os embeddings."
       ],
       "link": "https://github.com/Jhonneg/py-rag"
     }
   ],
   "experience": [
     {
-      "role": "Desenvolvedor Web Freelancer (projeto remunerado)",
-      "org": "Tupi Limpeza e Pinturas",
+      "role": "Desenvolvedor freelancer",
+      "org": "Site institucional da Tupi Limpeza e Pinturas",
       "period": "2026",
       "place": "Diadema",
       "bullets": [
-        "Identifiquei uma oportunidade de melhoria na presença digital da empresa e apresentei uma proposta de desenvolvimento diretamente à direção.",
-        "Desenvolvi e publiquei o website institucional com Next.js, TypeScript e Tailwind CSS, incluindo páginas de serviços, galeria de trabalhos e integração com WhatsApp.",
-        "Implementei SEO técnico com a Metadata API do Next.js, sitemap XML, Open Graph e dados estruturados Schema.org."
+        "Desenvolvi e publiquei o site institucional da empresa (projeto pago, entrega única) com Next.js e TypeScript, estilizado com Tailwind CSS.",
+        "Configurei SEO básico e botão de contato direto pelo WhatsApp."
       ],
       "link": "https://tupilimpeza.com.br/"
     },
@@ -119,19 +233,24 @@
       "place": "Diadema",
       "bullets": [
         "Sinalização e pintura em estacionamentos, galerias, pistas de rolamento e paredes, com responsabilidade pelo planejamento das atividades, qualidade da execução e cumprimento de prazos."
-      ]
+      ],
+      "showOnCv": false
     }
   ],
   "education": [
     {
       "course": "Análise e Desenvolvimento de Sistemas",
       "school": "Faculdade Anhanguera",
-      "period": "2024/08 – 2026/12",
+      "period": "ago/2024 – dez/2026 (previsto)",
       "place": "São Bernardo do Campo",
-      "notes": "Modelagem de dados, sistemas distribuídos, programação estruturada, sistemas operacionais, análise orientada a objetos."
+      "notes": "Curso superior de tecnologia na área de Computação - Modelagem de dados - Sistemas distribuídos - Programação estruturada - Sistemas operacionais - Análise orientada a objetos"
     }
   ],
   "languages": [
-    { "name": "Inglês", "level": "Fluente (leitura, escrita e conversação)", "detail": "Usado em projetos pessoais, no estudo de documentação técnica e na maior parte do dia a dia." }
+    {
+      "name": "Inglês",
+      "level": "Fluente (Leitura, escrita e conversação)",
+      "detail": "Utilizado em projetos pessoais, para estudo de documentação técnica e na maior parte do meu dia a dia."
+    }
   ]
 }

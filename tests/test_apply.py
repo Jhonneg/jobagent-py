@@ -17,7 +17,8 @@ def test_selection_backend_job_gets_backend_profile_api_project_first_skills_reo
     assert s.variant == "backend"
     assert s.project_ids[0] == "planets-express"
     assert len(s.project_ids) == 3  # keeps the CV to one page
-    assert s.skills["DevOps"][0] == "AWS EC2"  # "aws" in the job matches "AWS EC2"
+    web = s.skills["Programação e Desenvolvimento Web"]
+    assert web[:3] == ["Node.js", "MongoDB", "AWS EC2"]  # asked-for first; "aws" in the job matches "AWS EC2"
 
 
 def test_selection_python_ai_job_gets_the_ai_profile_and_ai_projects(master):
@@ -28,7 +29,8 @@ def test_selection_python_ai_job_gets_the_ai_profile_and_ai_projects(master):
     )
     s = select_for_job(master, job)
     assert s.variant == "ai"
-    assert all(pid in ("rag-agent", "meal-plan") for pid in s.project_ids[:2])
+    # each shares Python, LangChain and OpenAI with the job; ties keep master.json's order
+    assert s.project_ids == ["job-agent", "rag-agent", "meal-plan"]
 
 
 def test_selection_job_with_no_known_stack_still_shows_three_projects_in_default_order(master):

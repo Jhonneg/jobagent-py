@@ -130,7 +130,7 @@ jobagent serve                  # http://127.0.0.1:8000 ; try every endpoint at 
 | `GET /jobs?status=pass\|reject\|all&state=&mode=&min_score=&q=&sort=score\|date&limit=&offset=` | jobs, best score first (or newest first with `sort=date`), paged |
 | `GET /jobs/{id}` | one job with its extraction, verdict and drafted application |
 | `PATCH /jobs/{id}/state` `{"state": "saved"}` | `new`, `saved` or `dismissed` |
-| `POST /jobs/{id}/prepare` | draft a cover note and pick CV facts; stored, **never sent**; returns claim-check warnings |
+| `POST /jobs/{id}/prepare` | draft a cover note and pick CV facts; stored, **never sent**; returns claim-check warnings and the ATS keyword report (`selection.keywords`) |
 | `GET /jobs/{id}/cv` | the CV as HTML (print it to PDF from the browser) |
 | `GET /search?q=&status=&limit=` | semantic search (needs the database and `jobagent embed`) |
 | `GET /stats/skills`, `/stats/missing-skills`, `/stats/market` | the `analyze` numbers as JSON |
@@ -153,7 +153,7 @@ After `npm run build`, `jobagent serve` also serves the built dashboard at http:
 
 Pages: **Matches** (passed, not yet saved or dismissed), **Saved**, **Rejected** (with the reasons, to tune
 `config.json`), **Dismissed**, a **job page** (why it passed or failed, your stack highlighted, *Prepare application*:
-cover note + claim-check warnings + CV preview), **Stats** (skills, skills you don't list, work mode, distance,
+cover note + claim-check warnings + ATS keyword report + CV preview), **Stats** (skills, skills you don't list, work mode, distance,
 postings per week) and **Chat** (the agent, with the tools it used and the cost of each answer). Chat answers stream in
 as the model writes them and are rendered as Markdown (no raw HTML, no images, only https links).
 Every job shows when it was **posted** (the board's date) and when the daily scan **found** it (date and time, in
@@ -227,7 +227,8 @@ src/jobagent/
   agent_tools.py the agent's five tools (thin wrappers; none can send anything)
   retrieval.py   recall@3 check of semantic search, per embedded-text variant
   notify.py      the daily Discord digest (plain formatting, untrusted text neutralised)
-  apply.py       fact selection, CV HTML, cover note, claim check
+  apply.py       fact selection, CV HTML (the layout of his own PDF CV), cover note, claim check
+  ats.py         ATS keywords: what the posting asks for, in its spelling; on the CV / in his facts / missing
   llm.py http.py LLM providers (anthropic | openai | mock) over a small injectable HTTP client
   sources/       github issues, greenhouse/lever/ashby, gupy (disabled: its terms forbid aggregating)
   cli.py         run | list | prepare | probe | import-json | reevaluate | embed | search | analyze | serve |
