@@ -302,7 +302,8 @@ def main(
     if args.command == "run":
         now = parse_dt(args.now) if args.now else utcnow()
         postings = _collect(args, env, http, log)
-        known_before = {j.id for j in repo.all()}  # for --notify: what is new after the run
+        log(f"collected {len(postings)} postings")
+        known_before = repo.ids()  # for --notify: what is new after the run
         before = len(known_before)
         try:
             stats = process_postings(

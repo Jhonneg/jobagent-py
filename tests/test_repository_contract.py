@@ -26,6 +26,7 @@ def test_empty_repository(repo):
     assert repo.all() == []
     assert repo.get("nope") is None
     assert not repo.has("nope")
+    assert repo.ids() == set()
     assert repo.last_run is None
 
 
@@ -35,6 +36,7 @@ def test_put_get_round_trips_every_field_including_application(repo, master):
     repo.put(job)
     repo.save()
     assert repo.has(job.id)
+    assert repo.ids() == {job.id}
     assert repo.get(job.id) == job
     assert repo.all() == [job]
 

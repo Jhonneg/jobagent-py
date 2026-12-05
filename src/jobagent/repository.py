@@ -16,6 +16,7 @@ class Repository(Protocol):
     last_run: datetime | None
 
     def has(self, job_id: str) -> bool: ...
+    def ids(self) -> set[str]: ...  # every stored id at once: one query instead of one per posting
     def get(self, job_id: str) -> Job | None: ...
     def put(self, job: Job) -> None: ...
     def all(self) -> list[Job]: ...
@@ -31,6 +32,9 @@ class InMemoryRepository:
 
     def has(self, job_id: str) -> bool:
         return job_id in self._jobs
+
+    def ids(self) -> set[str]:
+        return set(self._jobs)
 
     def get(self, job_id: str) -> Job | None:
         return self._jobs.get(job_id)

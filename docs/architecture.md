@@ -7,7 +7,7 @@ design, to be confirmed with him when the stage starts. Do not treat `[proposed]
 ```
 sources (GitHub issues, Greenhouse/Lever/Ashby, optional Gupy)
    -> 1 collect (Posting)            sources/*.py, injected HttpClient
-   -> 2 skip already-seen ids        Repository.has
+   -> 2 skip already-seen ids        Repository.ids (one query, then in memory)
    -> 3 dev-title check, age check   prefilter.is_dev_title, config.maxAgeDays
    -> 4 free prefilter               prefilter.prefilter (stale / senior labels, senior titles)
    -> 5 LLM extraction -> Extraction extract.py (parse, coerce, validate), capped by maxLlmCallsPerRun

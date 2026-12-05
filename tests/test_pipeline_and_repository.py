@@ -32,6 +32,33 @@ def test_pipeline_end_to_end_on_fixtures_with_the_offline_extractor(config):
     assert repo.last_run == NOW
 
 
+def test_the_run_asks_the_repository_for_all_ids_once_not_once_per_posting(config):
+    """From Brazil each database query to Neon took ~0.5 s: 1,400 per-posting checks looked like a hang."""
+
+    class CountingRepo(InMemoryRepository):
+        calls = {"has": 0, "ids": 0}
+
+        def has(self, job_id: str) -> bool:
+            self.calls["has"] += 1
+            return super().has(job_id)
+
+        def ids(self) -> set[str]:
+            self.calls["ids"] += 1
+            return super().ids()
+
+    repo = CountingRepo()
+    process_postings(fixture_postings(), config=config, repo=repo, llm=None, now=NOW)
+    twice = [*fixture_postings(), *fixture_postings()]  # the same posting from two sources in one run
+    stats = process_postings(twice, config=config, repo=repo, llm=None, now=NOW)
+    assert repo.calls == {"has": 0, "ids": 2}
+    assert (stats.seen, stats.new) == (14, 0)
+
+    messages: list[str] = []
+    process_postings([*fixture_postings()] * 2, config=config, repo=InMemoryRepository(), llm=None, now=NOW,
+                     log=messages.append)  # fmt: skip
+    assert messages[0] == "checking postings against 0 stored jobs"  # never silent before the loop
+
+
 def test_pipeline_old_postings_skipped_llm_cap_respected_failures_retried_not_stored(config):
     from datetime import UTC, datetime
 
@@ -62,7 +89,7 @@ def test_pipeline_old_postings_skipped_llm_cap_respected_failures_retried_not_st
     assert failed.errors == 6
     assert len(failing_repo.all()) == 1  # only the prefiltered one is stored; the 6 failures will be retried
     assert any("boom" in line for line in logs)
-    assert logs[0].startswith("extracting 1 (max 100): ")  # progress before every LLM call
+    assert logs[1].startswith("extracting 1 (max 100): ")  # progress before every LLM call (after "checking")
 
 
 def test_pipeline_with_board_postings_non_dev_skipped_missing_date_is_first_seen_company_stored(config):

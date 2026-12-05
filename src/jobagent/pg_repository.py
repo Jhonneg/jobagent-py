@@ -135,6 +135,10 @@ class PostgresRepository:
         with Session(self.engine) as s:
             return s.get(JobRow, job_id) is not None
 
+    def ids(self) -> set[str]:
+        with Session(self.engine) as s:
+            return set(s.scalars(select(JobRow.id)))
+
     def get(self, job_id: str) -> Job | None:
         jobs = self._load(job_id)
         return jobs[0] if jobs else None

@@ -29,10 +29,15 @@ def process_postings(
     stats = RunStats()
     llm_calls = 0
 
+    # One query for every stored id, then in-memory checks. Asking the database once per posting cost
+    # ~0.5 s per posting from Brazil to the US database: 1,400 postings were 13 silent minutes.
+    known = repo.ids()
+    log(f"checking postings against {len(known)} stored jobs")
     for raw in postings:
-        if repo.has(raw.id):
+        if raw.id in known:
             stats.seen += 1
             continue
+        known.add(raw.id)  # the same posting twice in one run (two sources) is handled once
 
         # Some boards give no publish date: treat the first time we see the job as its date.
         posting = raw.model_copy(update={"posted_at": raw.posted_at or now})
