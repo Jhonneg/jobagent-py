@@ -42,6 +42,7 @@ export function summary(over: Partial<JobSummary> = {}): JobSummary {
     url: 'https://example.com/1',
     source: 'backend-br/vagas',
     posted_at: '2026-11-30T00:00:00Z',
+    first_seen: '2026-12-01T11:05:00Z',
     state: 'new',
     status: 'pass',
     score: 80,

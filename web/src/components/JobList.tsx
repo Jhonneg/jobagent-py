@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import type { JobSummary } from '../api/client'
+import { jobDates } from '../lib/dates'
 import { safeUrl } from '../lib/safeUrl'
 import StateActions from './StateActions'
 
@@ -24,7 +25,7 @@ export default function JobList({ jobs, showReasons = false }: { jobs: JobSummar
                   {job.title}
                 </Link>
                 <div className="text-sm opacity-70">
-                  {[job.company, job.mode, job.city, `posted ${job.posted_at.slice(0, 10)}`].filter(Boolean).join(' · ')}
+                  {[job.company, job.mode, job.city, jobDates(job)].filter(Boolean).join(' · ')}
                   {url && (
                     <>
                       {' · '}

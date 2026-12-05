@@ -156,6 +156,9 @@ Pages: **Matches** (passed, not yet saved or dismissed), **Saved**, **Rejected**
 cover note + claim-check warnings + CV preview), **Stats** (skills, skills you don't list, work mode, distance,
 postings per week) and **Chat** (the agent, with the tools it used and the cost of each answer). Chat answers stream in
 as the model writes them and are rendered as Markdown (no raw HTML, no images, only https links).
+Every job shows when it was **posted** (the board's date) and when the daily scan **found** it (date and time, in
+your browser's time zone); the top bar shows the time of the **last scan**. A job whose board gives no date shows only
+"found".
 Save / Dismiss / Restore are states you set; nothing is ever sent.
 
 Built with React + TypeScript (Vite), Tailwind CSS + daisyUI (coffee theme), TanStack Query, React Router and Recharts.

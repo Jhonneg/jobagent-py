@@ -16,6 +16,7 @@ test('matches show flags, link only https postings, and a dismissed job leaves t
 
   const first = (await screen.findByText(good.title)).closest('li')!
   expect(within(first).getByText('remote')).toBeInTheDocument()
+  expect(within(first).getByText(/posted 2026-11-30 · found \d+ Dec 2026, \d\d:\d\d/)).toBeInTheDocument() // the scan time
   expect(within(first).getByRole('link', { name: 'posting' })).toHaveAttribute('href', good.url)
 
   const second = screen.getByText('<b>Evil</b> job').closest('li')! // rendered as text, not HTML

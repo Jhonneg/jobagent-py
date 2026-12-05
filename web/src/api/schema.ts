@@ -428,6 +428,11 @@ export interface components {
              */
             posted_at: string;
             /**
+             * First Seen
+             * Format: date-time
+             */
+            first_seen: string;
+            /**
              * State
              * @enum {string}
              */

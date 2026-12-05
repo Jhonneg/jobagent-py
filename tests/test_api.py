@@ -56,6 +56,13 @@ def test_list_shows_matches_best_first_with_paging(client):
     assert (second["total"], len(second["items"]), second["items"][0]["id"]) == (3, 1, page["items"][1]["id"])
 
 
+def test_list_says_when_each_job_was_found(client):
+    items = client.get("/jobs", params={"status": "all"}).json()["items"]
+    assert {j["first_seen"] for j in items} == {
+        "2026-11-27T12:00:00Z"
+    }  # the run's time, not the board's date
+
+
 def test_list_sorts_by_score_or_by_date(client):
     def items(**params):  # noqa: ANN003, ANN202
         return client.get("/jobs", params={"status": "all", **params}).json()["items"]

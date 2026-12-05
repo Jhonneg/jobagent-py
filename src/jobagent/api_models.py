@@ -26,6 +26,7 @@ class JobSummary(BaseModel):
     url: str
     source: str
     posted_at: datetime
+    first_seen: datetime  # when the daily run found it (our scan time; posted_at is the board's date)
     state: JobState
     status: Literal["pass", "reject"]
     score: int
@@ -44,6 +45,7 @@ class JobSummary(BaseModel):
             url=job.url,
             source=job.source,
             posted_at=job.posted_at,
+            first_seen=job.first_seen,
             state=job.state,
             status=job.verdict.status,
             score=job.verdict.score,

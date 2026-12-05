@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from 'react-router'
 import { useHealth } from '../api/hooks'
+import { dateTime } from '../lib/dates'
 
 const links = [
   { to: '/', label: 'Matches' },
@@ -28,8 +29,8 @@ export default function Layout() {
         <span className="ml-auto text-sm opacity-70">
           {health.isError && <span className="text-error">API offline: run `jobagent serve`</span>}
           {health.data &&
-            `${health.data.jobs} jobs · ${health.data.storage} · last run ${
-              health.data.last_run ? new Date(health.data.last_run).toLocaleString() : 'never'
+            `${health.data.jobs} jobs · ${health.data.storage} · last scan ${
+              health.data.last_run ? dateTime(health.data.last_run) : 'never'
             }`}
         </span>
       </nav>

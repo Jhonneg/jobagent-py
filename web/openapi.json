@@ -1087,6 +1087,11 @@
       "format": "date-time",
       "title": "Posted At"
      },
+     "first_seen": {
+      "type": "string",
+      "format": "date-time",
+      "title": "First Seen"
+     },
      "state": {
       "type": "string",
       "enum": [
@@ -1159,6 +1164,7 @@
      "url",
      "source",
      "posted_at",
+     "first_seen",
      "state",
      "status",
      "score",

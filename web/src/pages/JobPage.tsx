@@ -3,6 +3,7 @@ import { api } from '../api/client'
 import { useJob, usePrepare } from '../api/hooks'
 import StateActions from '../components/StateActions'
 import { safeUrl } from '../lib/safeUrl'
+import { jobDates } from '../lib/dates'
 
 /** One job: what was extracted, why it passed or failed, and the application draft to review ("approval queue"). */
 export default function JobPage() {
@@ -28,7 +29,7 @@ export default function JobPage() {
             <StateActions id={j.id} state={j.state} />
           </div>
           <p className="opacity-70">
-            {[ex?.company ?? j.company, ex?.mode, ex?.city, ex?.seniority, `posted ${j.posted_at.slice(0, 10)}`].filter(Boolean).join(' · ')}
+            {[ex?.company ?? j.company, ex?.mode, ex?.city, ex?.seniority, jobDates(j)].filter(Boolean).join(' · ')}
           </p>
           {url && (
             <a href={url} target="_blank" rel="noreferrer noopener" className="link link-primary w-fit">
