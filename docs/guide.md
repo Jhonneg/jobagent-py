@@ -161,7 +161,7 @@ your browser's time zone); the top bar shows the time of the **last scan**. A jo
 "found".
 Save / Dismiss / Restore are states you set; nothing is ever sent.
 
-Built with React + TypeScript (Vite), Tailwind CSS + daisyUI (coffee theme), TanStack Query, React Router and Recharts.
+Built with React + TypeScript (Vite), Tailwind CSS + daisyUI (night theme), TanStack Query, React Router and Recharts.
 The API types are generated from the OpenAPI schema (`npm run gen:api`), so a backend change becomes a type error.
 Posting text is rendered as plain text, links only when they are `https://`, and the CV preview is a sandboxed iframe.
 Checks: `npm run typecheck`, `npm run lint`, `npm test` (component tests, mocked API), `npm run test:smoke` (live API).

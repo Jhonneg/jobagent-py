@@ -1,6 +1,6 @@
 # job-agent dashboard
 
-React + TypeScript (Vite), Tailwind CSS + daisyUI (coffee theme), TanStack Query, React Router, Recharts.
+React + TypeScript (Vite), Tailwind CSS + daisyUI (night theme), TanStack Query, React Router, Recharts.
 It talks to the job-agent API (`jobagent serve` on http://127.0.0.1:8000). See the main README for the whole project.
 
 ```bash

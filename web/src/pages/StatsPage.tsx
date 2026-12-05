@@ -2,7 +2,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import type { SkillCount } from '../api/client'
 import { useMarket, useMissingSkills, useSkills } from '../api/hooks'
 
-const COLOR = 'var(--color-primary)' // the coffee theme's primary colour
+const COLOR = 'var(--color-primary)' // the theme's primary colour
 // Bars are drawn without the grow-in animation: the numbers show at once (and in screenshots).
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {

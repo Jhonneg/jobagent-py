@@ -104,7 +104,7 @@ Retrieval check (`retrieval.py`, `jobagent retrieval-check`): 26 questions, reca
 structured text won (0.97 vs 0.91) and is what `embedding_text` uses now.
 
 ## Frontend `[built]` in stage 5
-`web/`: Vite + React 19 + TypeScript 5.9 (strict), Tailwind CSS 4 + daisyUI 5 with the **coffee** theme (he said), TanStack Query
+`web/`: Vite + React 19 + TypeScript 5.9 (strict), Tailwind CSS 4 + daisyUI 5 with the **night** theme (he said; coffee until 2026-12-05), TanStack Query
 for server state, React Router 8, Recharts, oxlint. One backend, one frontend; the dev server (localhost:5173) calls the API on
 127.0.0.1:8000 directly (CORS allows exactly that origin).
 - `src/api/schema.ts` is generated from the API (`jobagent openapi` -> `openapi.json` -> openapi-typescript; `npm run gen:api`);

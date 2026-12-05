@@ -1,7 +1,7 @@
-/* Tailwind CSS 4 + daisyUI 5 with the "coffee" theme (his choice). */
+/* Tailwind CSS 4 + daisyUI 5 with the "night" theme (his choice; was "coffee" until 2026-12-05). */
 @import "tailwindcss";
 @plugin "daisyui" {
-  themes: coffee --default;
+  themes: night --default;
 }
 
 /* Agent answers rendered from Markdown (components/Markdown.tsx). Tailwind resets list and heading styles,
