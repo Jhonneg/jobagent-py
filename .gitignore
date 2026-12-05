@@ -9,3 +9,8 @@ __pycache__/
 .ipynb_checkpoints/
 .neon
 node_modules/
+
+# Private planning notes (personal details, hosting URLs): kept on his machine, never published.
+CLAUDE.md
+docs/context.md
+docs/stages.md

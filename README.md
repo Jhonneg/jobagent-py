@@ -89,7 +89,7 @@ I built it in seven stages, each one ending with something that runs and is test
 | 6. Ship it | Dockerfile, Compose, GitHub Actions CI, a demo mode with sample data |
 | 7. Hosted | Daily run on GitHub Actions, Neon database, Render dashboard behind a password, Discord digest |
 
-Choices I can explain (the reasons for each are in [`docs/context.md`](docs/context.md)):
+Choices I can explain (the design is in [`docs/architecture.md`](docs/architecture.md)):
 
 - **One database for everything.** Postgres + pgvector instead of SQLite + a separate vector store: filters and
   similarity search in one place, nothing to keep in sync.

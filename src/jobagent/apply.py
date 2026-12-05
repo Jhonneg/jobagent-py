@@ -112,7 +112,7 @@ def select_for_job(master: Master, job: Job) -> Selection:
 
 
 # ---- CV (deterministic: no LLM, so it cannot invent anything) ------------------------------------
-# The layout follows his own CV (his CV PDF): centred header, then Experiência,
+# The layout follows his own CV (PDF): centred header, then Experiência,
 # Projetos Pessoais, Formação, Línguas, Habilidades; no summary. One column of plain text, which ATS
 # software reads reliably (tables, columns and text in images are what they get wrong).
 
