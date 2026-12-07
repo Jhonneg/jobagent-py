@@ -17,5 +17,7 @@ services:
         sync: false
       - key: APP_PASSWORD       # the dashboard login; without it the server refuses to start
         sync: false
+      - key: MCP_TOKEN          # optional: turns on /mcp for an outside agent (Hermes); 32+ random characters
+        sync: false
       - key: LLM_PROVIDER
         value: openai

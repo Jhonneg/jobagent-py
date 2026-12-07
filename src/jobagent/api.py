@@ -14,6 +14,8 @@ Login: when APP_PASSWORD is set (the hosted version, stage 7), every route asks 
 auth: the browser shows its own login box once, then sends the password with every request, so the
 dashboard code is unchanged. Without a password it must stay local: `serve` refuses a network address
 unless told it is only published locally.
+MCP: when MCP_TOKEN is set, /mcp offers the read-only agent tools to an outside agent (mcp_server.py).
+It needs `Authorization: Bearer <MCP_TOKEN>`, not the password, and that token opens nothing else.
 Job ids contain "/" and "#" (e.g. github:backend-br/vagas#123): send "#" as %23 in URLs.
 """
 
@@ -24,7 +26,8 @@ import binascii
 import json
 import logging
 import secrets
-from collections.abc import Awaitable, Callable, Iterator, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, Mapping
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, Literal, Protocol
@@ -86,6 +89,7 @@ class ApiDeps:
     my_stack: list[str] = field(default_factory=list)  # config.json profile.stack, for /stats/missing-skills
     web_dist: Path | None = None  # the built dashboard (npm run build); None: API only
     password: str | None = None  # APP_PASSWORD; None: no login (local use only)
+    mcp_token: str | None = None  # MCP_TOKEN; None: no /mcp endpoint
 
 
 def deps_from_env(env: Mapping[str, str], *, data_file: Path, master: Path) -> ApiDeps:
@@ -168,14 +172,32 @@ def filter_jobs(
 
 
 def create_app(deps: ApiDeps) -> FastAPI:
+    mcp_server = None
+    if deps.mcp_token:
+        from .agent_tools import ToolContext
+        from .mcp_server import build_mcp_server  # the mcp package loads only when /mcp is on
+
+        ctx = ToolContext(deps.repo, deps.master_path, deps.my_stack, deps.llm, deps.embedder, deps.vectors)
+        mcp_server = build_mcp_server(ctx)
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        # The MCP SDK handles requests through a session manager that must run while the server runs.
+        if mcp_server is None:
+            yield
+            return
+        async with mcp_server.session_manager.run():
+            yield
+
     app = FastAPI(
         title="job-agent API",
         description="Stored junior developer postings: filter, review, draft applications. Sends nothing.",
         version="0.3.0",
+        lifespan=lifespan,
     )
     app.state.deps = deps
-    if deps.password:
-        require_password(app, deps.password)
+    if deps.password or deps.mcp_token:
+        require_login(app, deps.password, deps.mcp_token)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[DEV_FRONTEND],
@@ -362,6 +384,10 @@ def create_app(deps: ApiDeps) -> FastAPI:
             ],
         )
 
+    if mcp_server is not None:
+        from .mcp_server import mcp_routes
+
+        app.router.routes.extend(mcp_routes(mcp_server))  # before the dashboard's catch-all
     if deps.web_dist is not None:
         mount_dashboard(app, deps.web_dist)  # last, so every API route above wins over the catch-all
     return app
@@ -383,12 +409,37 @@ def password_matches(header: str | None, password: str) -> bool:
     return secrets.compare_digest(given.encode(), password.encode())
 
 
-def require_password(app: FastAPI, password: str) -> None:
-    """Every request (API, dashboard, /docs) needs the password. Over HTTPS only: Render provides it."""
+def token_matches(header: str | None, token: str) -> bool:
+    """Checks an `Authorization: Bearer <token>` header (what MCP clients such as Hermes send)."""
+    scheme, _, given = (header or "").partition(" ")
+    return scheme.lower() == "bearer" and secrets.compare_digest(given.strip().encode(), token.encode())
+
+
+def is_mcp_path(path: str) -> bool:
+    from .mcp_server import MCP_PATH
+
+    return path == MCP_PATH or path.startswith(MCP_PATH + "/")
+
+
+def require_login(app: FastAPI, password: str | None, mcp_token: str | None) -> None:
+    """Two separate keys, both over HTTPS only (Render provides it):
+    - /mcp (when MCP_TOKEN is set) needs the MCP token and nothing else opens it;
+    - every other request (API, dashboard, /docs) needs the password, when APP_PASSWORD is set.
+    So a leaked MCP token cannot reach the dashboard, /chat or /prepare, and the password cannot reach /mcp.
+    """
 
     @app.middleware("http")
     async def check(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
-        if password_matches(request.headers.get("authorization"), password):
+        header = request.headers.get("authorization")
+        if mcp_token and is_mcp_path(request.url.path):
+            if token_matches(header, mcp_token):
+                return await call_next(request)
+            return PlainTextResponse(
+                "MCP token required.",
+                status_code=401,
+                headers={"WWW-Authenticate": 'Bearer realm="job-agent"'},
+            )
+        if password is None or password_matches(header, password):
             return await call_next(request)
         return PlainTextResponse(
             "Password required.",
@@ -415,6 +466,9 @@ def mount_dashboard(app: FastAPI, dist: Path) -> None:
         return FileResponse(index)
 
 
+MIN_TOKEN_CHARS = 32  # a token guessed or typed by hand is weak; secrets.token_urlsafe(32) gives 43
+
+
 def serve(
     env: Mapping[str, str],
     *,
@@ -436,14 +490,23 @@ def serve(
             f"Refusing to listen on {host} without APP_PASSWORD. Set it, or (Docker on your own machine "
             "only, port published on 127.0.0.1) pass --insecure-no-password."
         )
+    mcp_token = env.get("MCP_TOKEN") or None
+    if mcp_token is not None and len(mcp_token) < MIN_TOKEN_CHARS:
+        raise SystemExit(
+            f"MCP_TOKEN is too short (under {MIN_TOKEN_CHARS} characters). Make one with: "
+            "python -c 'import secrets; print(secrets.token_urlsafe(32))'"
+        )
     deps = deps_from_env(env, data_file=data_file, master=master)
     deps.password = password
+    deps.mcp_token = mcp_token
     deps.my_stack = load_config(config).profile.stack
     if web_dist is not None and (web_dist / "index.html").is_file():
         deps.web_dist = web_dist
         print(f"Dashboard: http://127.0.0.1:{port}/  (from {web_dist})")
     else:
         print("Dashboard not built (cd web && npm run build): serving the API only.")
+    if mcp_token:
+        print("MCP: read-only tools at /mcp (Authorization: Bearer $MCP_TOKEN).")
     if env.get("OPENAI_API_KEY"):  # without a key the API still works; only /chat answers 409
         from .agent import JobAgent, make_chat_model
 

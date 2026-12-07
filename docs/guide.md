@@ -197,6 +197,33 @@ is treated as data, never as instructions. Limits per question: 6 tool calls, 8 
 **Cost:** each answer prints its tokens and estimated cost; a typical question costs about US$0.0002-0.0003, so the
 US$5 monthly budget covers thousands of questions. Set the same limit on the OpenAI account as a hard stop.
 
+### MCP: the same tools for an outside agent
+Set `MCP_TOKEN` (in Render's environment, or `.env` locally) and the server also answers at `/mcp`, the
+[Model Context Protocol](https://modelcontextprotocol.io) endpoint, so another agent (e.g. Hermes on a VPS, talking
+to you on Discord) can use the tools. Make a token with
+`python -c 'import secrets; print(secrets.token_urlsafe(32))'` (`serve` refuses one under 32 characters).
+
+- **Four read-only tools:** `search_postings`, `recent_matches`, `market_stats`, `score_match` (the same functions
+  as the chat agent's). `draft_application` is left out: the outside agent may have a terminal or a browser, and
+  posting text is untrusted, so nothing it can call writes, sends or spends more than one embedding per search.
+- **Its own key:** `/mcp` needs `Authorization: Bearer <MCP_TOKEN>`; the dashboard password does not open it and
+  the token opens nothing else. A leaked token reads job postings; rotate it in Render.
+- Stateless JSON over HTTP (`src/jobagent/mcp_server.py`, the official `mcp` SDK), so a restart loses nothing.
+
+Hermes (`~/.hermes/config.yaml` on the VPS):
+```yaml
+mcp_servers:
+  jobagent:
+    url: "https://<your-service>.onrender.com/mcp"
+    headers: { Authorization: "Bearer <MCP_TOKEN>" }
+    connect_timeout: 120   # Render's free plan takes about a minute to wake
+    timeout: 120
+    lazy: true             # connect on the first tool call, not every time Hermes starts
+    tools: { include: [search_postings, recent_matches, market_stats, score_match] }
+```
+`lazy` needs one live connection first to cache the tool list: start Hermes once with Render awake. Make sure the
+Hermes Discord bot answers only you (its gateway has an allowed-users setting), or others can ask about your search.
+
 ### Retrieval check
 `jobagent retrieval-check` embeds 26 hand-checked questions (`tests/retrieval/questions.json`) and every job, then
 measures recall@3: the share of expected jobs found in the top 3. Measured on 2026-12-02 over 46 postings:

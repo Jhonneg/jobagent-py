@@ -32,7 +32,8 @@ hosting) small enough that I can explain every part.
   RESTful") and the job page reports which of the posting's keywords the CV covers. Keywords I lack are listed as gaps,
   never added.
 - **Lets me explore.** A React dashboard (matches, saved, rejected with reasons, stats, sort and filters), semantic
-  search, and a chat agent: "what's new that fits me?", "which skill am I missing most?".
+  search, and a chat agent: "what's new that fits me?", "which skill am I missing most?". The same read-only tools
+  are offered over **MCP** (`/mcp`, its own token), so an outside agent can use them too.
 - **Runs on its own.** Every morning a scheduled job collects new postings and posts the new matches to Discord.
 
 ## How it works
@@ -158,6 +159,7 @@ src/jobagent/   the Python package
   prefilter.py    free checks              filter.py    rules and the 0-100 score (pure functions)
   pipeline.py     the run loop             repository.py, pg_repository.py   storage (JSON file or Postgres)
   embeddings.py   embeddings               agent.py, agent_tools.py          the chat agent and its tools
+                                           mcp_server.py                     the same read-only tools over MCP (/mcp)
   api.py          FastAPI app              notify.py    the Discord digest
   apply.py        CV, cover note, claim check              cli.py            the `jobagent` command
   ats.py          ATS keyword matching (plain code, no LLM)

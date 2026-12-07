@@ -18,6 +18,7 @@ dependencies = [
     "uvicorn>=0.30",        # the server that runs the API
     "langchain>=1.0",       # the agent: tool calling over our own functions (stage 4)
     "langchain-openai>=1.0", # the OpenAI chat model for the agent (gpt-4o-mini)
+    "mcp>=2.3",             # the official MCP SDK: offers the read-only agent tools at /mcp (e.g. to Hermes)
 ]
 
 [project.optional-dependencies]
