@@ -44,7 +44,7 @@ and runs the smoke test against it. No secrets: everything is offline.
 ## Hosted: daily run on GitHub, digest on Discord, dashboard on Render (stage 7)
 
 ```
-GitHub Actions (07:17 BRT) --run + embed--> Neon Postgres <--- Render: API + dashboard (password)
+cron-job.org (07:17 BRT) --starts--> GitHub Actions --run + embed--> Neon Postgres <--- Render: API + dashboard (password)
         \--- Discord webhook: "3 new matches today" ---> phone
 ```
 
@@ -67,11 +67,23 @@ One-time setup:
 4. **Render**: New -> Blueprint -> this repo (`render.yaml`). Fill in `DATABASE_URL` (the pooled Neon URL),
    `OPENAI_API_KEY`, `APP_PASSWORD`;
    add `master.json` as a Secret File. Pushes to `main` deploy after CI passes.
+5. **On-time start** (GitHub's own schedule ran hours late or not at all): a free cron service starts the workflow.
+   - GitHub -> Settings -> Developer settings -> Personal access tokens -> Fine-grained tokens -> Generate new token.
+     Repository access: *Only select repositories* -> this repo. Permissions: *Actions: Read and write* (nothing
+     else). The token can start workflows in this repo and do nothing else.
+   - cron-job.org -> Create cronjob. URL
+     `https://api.github.com/repos/<owner>/<repo>/actions/workflows/daily.yml/dispatches`; schedule every day 07:17,
+     time zone America/Sao_Paulo. Advanced: method `POST`; headers `Accept: application/vnd.github+json`,
+     `Authorization: Bearer <token>`, `X-GitHub-Api-Version: 2022-11-28`, `Content-Type: application/json`,
+     `User-Agent: jobagent-cron`; body `{"ref":"main"}`. GitHub answers `204 No Content` on success.
+   - "Test run" starts a real run (harmless: known jobs are skipped, the digest only lists new matches).
+   The `schedule:` in `daily.yml` stays as a backup; a second run the same day finds little or nothing new.
+   When the token expires, the run stops starting on time: make a new one and paste it into the cron job.
 
 Login: with `APP_PASSWORD` set, every page and endpoint asks for it (the browser's own login box, HTTP Basic auth over
 Render's HTTPS). `jobagent serve` refuses to listen on a network address without it; the local compose passes
 `--insecure-no-password` because it publishes on 127.0.0.1 only. Free-plan trade-offs: Render sleeps after 15 idle
-minutes (first visit ~1 min), Neon after 5; GitHub may start scheduled runs late.
+minutes (first visit ~1 min), Neon after 5; GitHub may start scheduled runs hours late or skip them (hence step 5).
 
 ## Develop without Docker
 

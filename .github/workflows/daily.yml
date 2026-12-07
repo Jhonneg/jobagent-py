@@ -5,10 +5,10 @@ name: Daily run
 
 on:
   schedule:
-    # 10:17 UTC = 07:17 in Brasília (UTC-3, no daylight saving). Off the hour on purpose: GitHub delays (or drops)
-    # scheduled runs at :00 most, when everyone's runs start at once. The first 08:00 schedule did not fire at all.
+    # 10:17 UTC = 07:17 in Brasília (UTC-3, no daylight saving). Only a backup: GitHub ran this schedule hours late or
+    # skipped it, so an outside cron service starts the run on time through workflow_dispatch (docs/guide.md, step 5).
     - cron: "17 10 * * *"
-  workflow_dispatch:      # a "Run workflow" button in the Actions tab, for testing
+  workflow_dispatch:      # the "Run workflow" button, and the API call the outside cron service makes at 07:17
 
 concurrency:
   group: daily-run        # never two runs at once (they would extract the same postings twice)
