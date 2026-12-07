@@ -18,6 +18,11 @@ https://github.com/user-attachments/assets/e4b049cb-3614-41d6-ad47-654779e24bac
 I built it for my own job search, and as a portfolio project: a real stack (database, API, agent, dashboard, CI,
 hosting) small enough that I can explain every part.
 
+# Jobagent has its own MCP, which agents can connect to.
+
+<img width="1187" height="580" alt="screenshot-2026-12-07_10-24-08" src="https://github.com/user-attachments/assets/650f988b-5e3e-41d0-be48-2576cc0ad272" />
+
+
 ## What it does
 
 - **Finds postings few people see.** Public feeds only: GitHub job-issue repos and company boards (Greenhouse, Lever,
