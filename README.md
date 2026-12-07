@@ -22,8 +22,8 @@ hosting) small enough that I can explain every part.
 
 - **Finds postings few people see.** Public feeds only: GitHub job-issue repos and company boards (Greenhouse, Lever,
   Ashby JSON). No LinkedIn scraping, no logins, no browser automation.
-- **Filters before it spends money.** Cheap checks (already seen, not a dev title, too old, senior label) run first.
-  Only what survives is read by an LLM, with a hard cap on calls per run.
+- **Filters before it spends money.** Cheap checks (already seen, the same job from another source, not a dev title,
+  too old, senior label) run first. Only what survives is read by an LLM, with a hard cap on calls per run.
 - **Understands each posting.** The LLM fills a fixed, validated form (stack, level, years required, work mode, city).
   Plain rules from `config.json` then reject, flag and score it from 0 to 100, including commute time.
 - **Prepares applications honestly.** The CV and cover note are built only from facts in my own `master.json`
@@ -34,7 +34,9 @@ hosting) small enough that I can explain every part.
 - **Lets me explore.** A React dashboard (matches, saved, rejected with reasons, stats, sort and filters), semantic
   search, and a chat agent: "what's new that fits me?", "which skill am I missing most?". The same tools are
   offered over **MCP** (`/mcp`, its own token), so an outside agent can list, save and draft too, but never read the CV.
-- **Runs on its own.** Every morning a scheduled job collects new postings and posts the new matches to Discord.
+- **Runs on its own.** Every morning a job collects new postings and posts the new matches to Discord. GitHub's own
+  scheduler ran hours late (and once not at all), so a free cron service starts the workflow on time through the
+  GitHub API, with a token that can do nothing else; GitHub's schedule stays as a backup.
 
 ## How it works
 
@@ -44,7 +46,8 @@ flowchart LR
     GH["GitHub issues<br/>(job repos)"]
     BO["Company boards<br/>Greenhouse · Lever · Ashby"]
   end
-  subgraph Daily["Daily run (GitHub Actions, 07:17)"]
+  CR["cron-job.org<br/>07:17"] -. "starts" .-> Daily
+  subgraph Daily["Daily run (GitHub Actions)"]
     PF["Free prefilter"] --> EX["LLM extraction<br/>(capped per run)"] --> EV["Rules + score"]
     EV --> EM["Embeddings"]
   end
@@ -56,6 +59,7 @@ flowchart LR
   DB --> API["FastAPI<br/>(Render)"]
   API --> WEB["React dashboard"]
   API --> AG["LangChain agent<br/>(read + draft only)"]
+  API -- "/mcp (own token)" --> EXT["Outside agent<br/>(never the CV)"]
   MJ["master.json<br/>(only source of CV facts)"] --> API
 ```
 
@@ -75,11 +79,11 @@ flowchart LR
 |---|---|
 | Language and data | Python 3.13, Pydantic v2 (every file, record and LLM answer is validated), pandas (market analysis, notebook) |
 | Database | PostgreSQL 17 + **pgvector**: normal data and embeddings in one database. SQLAlchemy 2.0, Alembic migrations |
-| AI | OpenAI `gpt-4.1-mini` (extraction, cover notes, agent), `text-embedding-3-small` (search), **LangChain** 1.x agent with five tools |
-| API | **FastAPI**, OpenAPI schema generated from the code, HTTP Basic login when hosted |
+| AI | OpenAI `gpt-4.1-mini` (extraction, cover notes, agent), `text-embedding-3-small` (search), **LangChain** 1.x agent with five tools, the same tools offered over **MCP** |
+| API | **FastAPI**, OpenAPI schema generated from the code, HTTP Basic login when hosted, a separate token for `/mcp` |
 | Frontend | **React** 19 + **TypeScript** (strict), Vite, Tailwind CSS + daisyUI, TanStack Query, React Router, Recharts; API types generated from the OpenAPI schema |
-| Quality | pytest (116 Python tests), Vitest + Testing Library (8), ruff, mypy `--strict`, oxlint; no network in tests |
-| Delivery | Docker (multi-stage image), Docker Compose, **GitHub Actions** (CI and the daily run), Neon (database), Render (dashboard), Discord webhook |
+| Quality | pytest (144 Python tests), Vitest + Testing Library (13), ruff, mypy `--strict`, oxlint; no network in tests |
+| Delivery | Docker (multi-stage image), Docker Compose, **GitHub Actions** (CI and the daily run), cron-job.org (starts the run on time), Neon (database), Render (dashboard), Discord webhook |
 
 Hosting is all free tiers (US$0), and OpenAI spending is capped by a per-run call limit and a US$5 monthly budget.
 
@@ -97,6 +101,17 @@ I built it in seven stages, each one ending with something that runs and is test
 | 6. Ship it | Dockerfile, Compose, GitHub Actions CI, a demo mode with sample data |
 | 7. Hosted | Daily run on GitHub Actions, Neon database, Render dashboard behind a password, Discord digest |
 
+After stage 7, from real use:
+
+- **On-time runs.** GitHub's scheduler skipped one run and started another 8.5 hours late, so an outside cron service
+  now triggers the workflow through the GitHub API (`workflow_dispatch`) with a fine-grained token limited to this
+  repo's Actions.
+- **MCP endpoint.** The agent's tools are also served at `/mcp` for an outside agent (for example one running on a
+  VPS and chatting through Discord). It has its own token, never the dashboard password. It can list, search, save or
+  dismiss a job and draft an application (10 a day, stored and never sent), but it cannot read the CV, the only
+  output with my contact details.
+- **De-duplication.** The same job cross-posted to several GitHub job repos is kept once (`dedupe.py`).
+
 Choices I can explain (the design is in [`docs/architecture.md`](docs/architecture.md)):
 
 - **One database for everything.** Postgres + pgvector instead of SQLite + a separate vector store: filters and
@@ -108,6 +123,12 @@ Choices I can explain (the design is in [`docs/architecture.md`](docs/architectu
 - **Measured, not assumed.** Embedding a short structured text (title, company, stack, level, mode, city) found the
   right job in the top 3 for 97% of 26 test questions, against 91% for the full posting body, at about 1/15 of the
   tokens. That is why the app embeds the short text.
+- **Bulk queries, not one per item.** When the database moved to a cloud region far from me, a "do I have this id?"
+  query per posting (about 0.5 s each) made a run look frozen for 13 minutes. The run now loads the stored jobs once
+  and checks in memory, and a test counts database calls so the loop cannot come back.
+- **Duplicates only across sources.** The same title and company from a different source within 14 days is one job;
+  two postings from the same company board are never merged, because a board lists several openings with one title.
+  I replayed my own data to check the rule before relying on it.
 - **Kept it simple on purpose.** No Redis or Celery (one daily job needs a cron schedule, not a queue), one backend and
   one frontend, no advanced RAG (a 26-question recall check is the ceiling).
 
@@ -127,7 +148,10 @@ These are enforced in code and tests, not only in this file:
 4. **Contact details never reach the LLM.** A test checks the cover-note prompt.
 5. **Public data only.** No LinkedIn scraping. One adapter for a site whose terms forbid aggregating its listings
    exists but stays disabled.
-6. **Secrets stay out of git and out of the image.** `master.json` and `.env` are git-ignored; the repo ships
+6. **An outside agent gets the least it can use.** Over MCP it has its own token (which opens nothing else), only
+   read, save/dismiss and draft tools, a daily draft cap, and no way to fetch the CV. Posting text could try to steer
+   it, so there is nothing for it to leak, send or spend much on.
+7. **Secrets stay out of git and out of the image.** `master.json` and `.env` are git-ignored; the repo ships
    `master.example.json` with made-up contact details, and the tests and demo use that.
 
 ## Try it
@@ -163,7 +187,7 @@ src/jobagent/   the Python package
                                            mcp_server.py                     the same tools over MCP (/mcp)
   api.py          FastAPI app              notify.py    the Discord digest
   apply.py        CV, cover note, claim check              cli.py            the `jobagent` command
-  ats.py          ATS keyword matching (plain code, no LLM)
+  ats.py          ATS keyword matching     dedupe.py    the same job from two sources
 web/            React dashboard (Vite, TypeScript)
 migrations/     Alembic          tests/       pytest, fixtures, fake HTTP
 docs/           context, architecture, stage plans, the how-to guide
@@ -177,6 +201,8 @@ Dockerfile  docker-compose.yml  render.yaml  .github/workflows/  (CI and the dai
 - **Duplicates are matched by title and company only.** A job reworded between two sources is kept twice. Greenhouse
   dates mean "last updated", not "first posted".
 - **The CV is in Portuguese only.** An English version is planned.
+- **The daily trigger depends on a third-party cron service** and a token that expires; the GitHub schedule is only a
+  slow backup.
 - **The retrieval questions were written from the same fields the embedded text contains,** which favours it.
 - **One shared password** protects the hosted dashboard; real user accounts would be the next step, along with
   logging LLM calls and cost per run on the dashboard.
