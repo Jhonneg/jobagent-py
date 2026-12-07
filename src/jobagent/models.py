@@ -248,3 +248,4 @@ class RunStats(BaseModel):
     rejected: int = 0
     errors: int = 0
     capped: int = 0
+    duplicates: int = 0  # the same job already stored from another source (dedupe.py)

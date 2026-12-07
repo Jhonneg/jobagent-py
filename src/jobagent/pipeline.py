@@ -1,4 +1,5 @@
-"""collect -> skip seen -> dev-title check -> age check -> free prefilter -> LLM extract -> evaluate -> store.
+"""collect -> skip seen -> dev-title check -> age check -> skip duplicates -> free prefilter -> LLM extract
+-> evaluate -> store.
 
 The order matters for cost: free checks run before any LLM call, and `max_llm_calls_per_run` caps spend.
 """
@@ -9,6 +10,7 @@ from collections.abc import Callable, Iterable
 from datetime import datetime
 
 from .dates import utcnow
+from .dedupe import DuplicateIndex
 from .extract import Llm, extract
 from .filter import evaluate
 from .models import Config, Job, Posting, RunStats, Verdict
@@ -29,9 +31,15 @@ def process_postings(
     stats = RunStats()
     llm_calls = 0
 
-    # One query for every stored id, then in-memory checks. Asking the database once per posting cost
+    # Load the stored jobs once, then check in memory. Asking the database once per posting cost
     # ~0.5 s per posting from Brazil to the US database: 1,400 postings were 13 silent minutes.
-    known = repo.ids()
+    stored = repo.all()
+    known = {j.id for j in stored}
+    duplicates = DuplicateIndex()  # the same job from another source (dedupe.py)
+    for job in stored:
+        duplicates.add(
+            job_id=job.id, source=job.source, title=job.title, company=job.company, posted_at=job.posted_at
+        )
     log(f"checking postings against {len(known)} stored jobs")
     for raw in postings:
         if raw.id in known:
@@ -49,6 +57,23 @@ def process_postings(
         if (now - posting.posted_at).total_seconds() / 86_400 > config.max_age_days:
             stats.too_old += 1
             continue
+
+        # Before the prefilter and the LLM: a duplicate costs nothing and is not stored, so the dashboard
+        # and the digest show the job once. Whichever source is collected first is kept.
+        original = duplicates.original_of(
+            source=posting.source, title=posting.title, company=posting.company, posted_at=posting.posted_at
+        )
+        if original is not None:
+            stats.duplicates += 1
+            log(f"duplicate of {original}: {posting.id}")
+            continue
+        duplicates.add(
+            job_id=posting.id,
+            source=posting.source,
+            title=posting.title,
+            company=posting.company,
+            posted_at=posting.posted_at,
+        )
 
         stats.new += 1
         base = {

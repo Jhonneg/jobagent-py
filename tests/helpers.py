@@ -38,7 +38,13 @@ def ex(**overrides: Any):  # noqa: ANN201 - returns jobagent.models.Extraction
 
 
 def posting(posted_at: datetime | None = POSTED, **overrides: Any) -> Posting:
-    return Posting(id="x", source="s", url="https://example.com/x", posted_at=posted_at, **overrides)
+    defaults: dict[str, Any] = {
+        "id": "x",
+        "source": "s",
+        "url": "https://example.com/x",
+        "posted_at": posted_at,
+    }
+    return Posting(**{**defaults, **overrides})
 
 
 DEFAULT_EXTRACTED = {

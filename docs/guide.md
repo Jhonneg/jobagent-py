@@ -250,10 +250,17 @@ Schema changes: edit `src/jobagent/db.py`, then `alembic revision --autogenerate
 
 ## How a run works
 
-`collect -> skip seen -> dev-title check -> age check -> free prefilter -> LLM extract -> evaluate -> store`
+`collect -> skip seen -> dev-title check -> age check -> skip duplicates -> free prefilter -> LLM extract -> evaluate -> store`
 
 Free checks run before any LLM call, and `maxLlmCallsPerRun` in `config.json` caps spend. A posting whose
 extraction fails is not stored, so the next run retries it.
+
+**Duplicates** (`dedupe.py`): the same job posted in two sources (e.g. one issue in backend-br, frontendbr and
+react-brasil) is kept once: same title and company (ignoring case, accents, punctuation and tags such as
+`[Remoto]`), a different source, posted within 14 days. The first source collected wins; the copies cost no LLM
+call, are not stored and are not in the digest. The run's JSON summary counts them as `duplicates` and the log
+says `duplicate of <id>: <id>`. Two postings from the **same** source are never merged: a company board often lists
+several openings with one title (one per team).
 
 ## Layout
 

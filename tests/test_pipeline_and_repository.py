@@ -36,21 +36,30 @@ def test_the_run_asks_the_repository_for_all_ids_once_not_once_per_posting(confi
     """From Brazil each database query to Neon took ~0.5 s: 1,400 per-posting checks looked like a hang."""
 
     class CountingRepo(InMemoryRepository):
-        calls = {"has": 0, "ids": 0}
+        calls = {"has": 0, "get": 0, "ids": 0, "all": 0}
 
         def has(self, job_id: str) -> bool:
             self.calls["has"] += 1
             return super().has(job_id)
 
+        def get(self, job_id: str):  # noqa: ANN202
+            self.calls["get"] += 1
+            return super().get(job_id)
+
         def ids(self) -> set[str]:
             self.calls["ids"] += 1
             return super().ids()
+
+        def all(self):  # noqa: ANN202
+            self.calls["all"] += 1
+            return super().all()
 
     repo = CountingRepo()
     process_postings(fixture_postings(), config=config, repo=repo, llm=None, now=NOW)
     twice = [*fixture_postings(), *fixture_postings()]  # the same posting from two sources in one run
     stats = process_postings(twice, config=config, repo=repo, llm=None, now=NOW)
-    assert repo.calls == {"has": 0, "ids": 2}
+    # one load per run (all stored jobs: ids for "seen", titles for duplicates), nothing per posting
+    assert repo.calls == {"has": 0, "get": 0, "ids": 0, "all": 2}
     assert (stats.seen, stats.new) == (14, 0)
 
     messages: list[str] = []

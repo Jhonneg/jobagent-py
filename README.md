@@ -60,7 +60,8 @@ flowchart LR
 ```
 
 1. **Collect** open postings from the sources.
-2. **Prefilter** for free: skip what is already stored, not a developer role, too old, or labelled senior.
+2. **Prefilter** for free: skip what is already stored, the same job from another source, not a developer role, too
+   old, or labelled senior.
 3. **Extract** the requirements with an LLM into validated fields (Pydantic). If extraction fails, the posting is not
    stored, so the next run retries it.
 4. **Evaluate** with deterministic rules: hard rejects, flags, a score, and a reason for every rejection.
@@ -173,7 +174,8 @@ Dockerfile  docker-compose.yml  render.yaml  .github/workflows/  (CI and the dai
 
 - **Commute times are my own rough estimates** in `config.json`, and most postings are in São Paulo city, so that one
   number decides many verdicts. Real travel times would be better.
-- **The same job on two sources is not de-duplicated.** Greenhouse dates mean "last updated", not "first posted".
+- **Duplicates are matched by title and company only.** A job reworded between two sources is kept twice. Greenhouse
+  dates mean "last updated", not "first posted".
 - **The CV is in Portuguese only.** An English version is planned.
 - **The retrieval questions were written from the same fields the embedded text contains,** which favours it.
 - **One shared password** protects the hosted dashboard; real user accounts would be the next step, along with

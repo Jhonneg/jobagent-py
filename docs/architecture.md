@@ -9,6 +9,7 @@ sources (GitHub issues, Greenhouse/Lever/Ashby, optional Gupy)
    -> 1 collect (Posting)            sources/*.py, injected HttpClient
    -> 2 skip already-seen ids        Repository.ids (one query, then in memory)
    -> 3 dev-title check, age check   prefilter.is_dev_title, config.maxAgeDays
+   -> 3b skip duplicates             dedupe.DuplicateIndex: same title+company, other source, within 14 days
    -> 4 free prefilter               prefilter.prefilter (stale / senior labels, senior titles)
    -> 5 LLM extraction -> Extraction extract.py (parse, coerce, validate), capped by maxLlmCallsPerRun
    -> 6 evaluate -> Verdict          filter.evaluate (hard rejects, flags, score 0-100)
@@ -65,7 +66,7 @@ postings per week), unit-tested on tiny frames; `jobagent analyze` prints them; 
 
 ## Scheduling `[built]` in stage 6, simple
 One daily run at 08:00 (he said): host cron calls `scripts/daily.sh`, which runs `jobagent run && jobagent embed` in a
-one-off `api` container. No APScheduler, no Redis/Celery. Dedupe by job id (already in the pipeline). Not built:
+one-off `api` container. No APScheduler, no Redis/Celery. Dedupe by job id, and by title + company across sources (`dedupe.py`). Not built:
 `tenacity` retries (one failing source is logged and skipped; the next day's run retries it).
 
 ## API `[built]` in stage 3, FastAPI
