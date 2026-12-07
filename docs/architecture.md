@@ -101,8 +101,10 @@ modes and yields `token`/`tool` events, then `done` with the same `AgentAnswer` 
 Server-Sent Events (JSON data); the final `done` answer replaces the streamed preview. Errors before streaming are
 normal 409/422; a failure midway is an `error` event (exception type only).
 MCP (added 2026-12-07, he asked; `mcp_server.py`, `mcp` SDK 2.x): when `MCP_TOKEN` is set, `create_app` builds an
-`MCPServer` from the same `build_tools` (the four read-only ones, each `StructuredTool.func` with its docstring and a
-`readOnlyHint`) and adds its `/mcp` route before the dashboard catch-all; the app's lifespan runs the SDK's session
+`MCPServer` from the same `build_tools` (the four read-only ones, each `StructuredTool.func` with its docstring) plus
+`list_jobs`, `get_draft` (read), `set_job_state` and `draft_application` (write; capped at 10 drafts a day, counted
+from stored `generated_at`, so restarts don't reset it). No CV tool: it is the only output with contact details.
+It adds its `/mcp` route before the dashboard catch-all; the app's lifespan runs the SDK's session
 manager. Stateless, JSON responses. The SDK's DNS-rebinding check (localhost Host headers only) is off: it would
 block Render's host, and `/mcp` always needs the token. `require_login` keeps two keys apart: `/mcp` takes only
 `Bearer MCP_TOKEN`, every other route only the password. User: his Hermes agent on a VPS (Discord gateway).

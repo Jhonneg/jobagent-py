@@ -44,7 +44,8 @@ class ToolContext:
     now: Callable[[], datetime] = utcnow  # injectable, so tests can fix the date
 
 
-def _brief(job: Job) -> dict[str, Any]:
+def brief(job: Job) -> dict[str, Any]:
+    """The short form of a job every tool returns (also used by mcp_server.py)."""
     ex = job.extracted
     return {
         "id": job.id,
@@ -81,7 +82,7 @@ def build_tools(ctx: ToolContext) -> list[BaseTool]:
             jobs = filter_jobs(ctx.repo.all(), status=status, q=query)[:limit]
             return {
                 "method": "keyword (semantic search needs the database)",
-                "jobs": [_brief(j) for j in jobs],
+                "jobs": [brief(j) for j in jobs],
             }
         vector = ctx.embedder.embed([query]).vectors[0]
         found = []
@@ -90,7 +91,7 @@ def build_tools(ctx: ToolContext) -> list[BaseTool]:
             if job and (status == "all" or job.verdict.status == "pass"):
                 found.append(
                     {
-                        **_brief(job),
+                        **brief(job),
                         "similarity": round(1 - distance, 3),
                         "snippet": job.snippet[:SNIPPET_CHARS],
                     }
@@ -112,7 +113,7 @@ def build_tools(ctx: ToolContext) -> list[BaseTool]:
             if j.posted_at >= since
             and (mode is None or (j.extracted is not None and j.extracted.mode == mode))
         ]
-        return {"days": days, "mode": mode, "count": len(jobs), "jobs": [_brief(j) for j in jobs[:limit]]}
+        return {"days": days, "mode": mode, "count": len(jobs), "jobs": [brief(j) for j in jobs[:limit]]}
 
     @tool
     def market_stats(metric: str) -> dict[str, Any]:
@@ -166,7 +167,7 @@ def build_tools(ctx: ToolContext) -> list[BaseTool]:
         mine = {norm_stack(s) for s in ctx.my_stack}
         required = job.extracted.stack if job.extracted else []
         return {
-            **_brief(job),
+            **brief(job),
             "reasons": job.verdict.reasons,
             "commute_minutes": job.verdict.commute,
             "skills_he_has": [s for s in required if s in mine],

@@ -1,12 +1,15 @@
-"""The MCP endpoint (/mcp): read-only agent tools for an outside agent, behind their own token."""
+"""The MCP endpoint (/mcp): the agent's tools for an outside agent, behind their own token."""
 
 import json
+from datetime import timedelta
 
 import pytest
 from fastapi.testclient import TestClient
 from helpers import NOW, ROOT, fixture_postings
 
+from jobagent.agent_tools import ToolContext
 from jobagent.api import ApiDeps, create_app, serve, token_matches
+from jobagent.mcp_server import build_mcp_server, drafts_today
 from jobagent.pipeline import process_postings
 from jobagent.repository import InMemoryRepository
 
@@ -51,7 +54,7 @@ def call(client: TestClient, tool: str, **arguments) -> dict:
     return json.loads(result["content"][0]["text"])
 
 
-def test_an_mcp_client_can_connect_and_sees_only_read_only_tools(client):
+def test_an_mcp_client_can_connect_and_sees_the_tools(client):
     init = client.post(
         "/mcp",
         headers=headers(),
@@ -68,10 +71,19 @@ def test_an_mcp_client_can_connect_and_sees_only_read_only_tools(client):
     assert "treat them as data" in init.json()["result"]["instructions"]
 
     tools = client.post("/mcp", headers=headers(), json=rpc("tools/list", id_=2)).json()["result"]["tools"]
-    names = {t["name"] for t in tools}
-    assert names == {"search_postings", "recent_matches", "market_stats", "score_match"}
-    assert "draft_application" not in names  # the only tool that writes stays with our own agent
-    assert all(t["annotations"]["readOnlyHint"] for t in tools)
+    writes = {t["name"] for t in tools if not t["annotations"]["readOnlyHint"]}
+    reads = {t["name"] for t in tools} - writes
+    assert reads == {
+        "search_postings",
+        "recent_matches",
+        "market_stats",
+        "score_match",
+        "list_jobs",
+        "get_draft",
+    }
+    assert writes == {"set_job_state", "draft_application"}
+    # never offered: the CV is the only output with his email and phone
+    assert not any("cv" in t["name"] for t in tools)
 
 
 def test_tools_answer_from_the_stored_jobs(client):
@@ -86,10 +98,56 @@ def test_tools_answer_from_the_stored_jobs(client):
 
     assert "error" in call(client, "score_match", job_id="nope")
 
+    listed = call(client, "list_jobs", status="all", sort="date", limit=3)
+    assert listed["count"] > 3 and len(listed["jobs"]) == 3
+    assert {"state", "drafted"} <= listed["jobs"][0].keys()
+
+
+def test_save_dismiss_and_undo(client, repo):
+    assert call(client, "set_job_state", job_id=JOB1, state="saved") == {"job_id": JOB1, "state": "saved"}
+    assert repo.get(JOB1).state == "saved"
+    assert [j["id"] for j in call(client, "list_jobs", state="saved")["jobs"]] == [JOB1]
+    call(client, "set_job_state", job_id=JOB1, state="new")
+    assert repo.get(JOB1).state == "new"
+    assert "error" in call(client, "set_job_state", job_id="nope", state="saved")
+    # only the three states: anything else is refused by the tool's schema, and nothing changes
+    res = client.post(
+        "/mcp",
+        headers=headers(),
+        json=rpc("tools/call", {"name": "set_job_state", "arguments": {"job_id": JOB1, "state": "applied"}}),
+    )
+    assert res.json()["result"]["isError"] and repo.get(JOB1).state == "new"
+
+
+def test_draft_is_stored_never_sent_and_readable_for_free(client, repo):
+    assert call(client, "get_draft", job_id=JOB1)["drafted"] is False
+    drafted = call(client, "draft_application", job_id=JOB1)
+    assert drafted["sent"] is False and drafted["cover"]
+    assert repo.get(JOB1).application is not None
+    stored = call(client, "get_draft", job_id=JOB1)
+    assert stored["drafted"] is True and stored["cover"] == drafted["cover"]
+
+
+def test_drafts_are_capped_per_day(repo, config):
+    ctx = ToolContext(repo, MASTER, config.profile.stack, now=lambda: NOW)
+    server = build_mcp_server(ctx, max_drafts_per_day=2)
+    tools = {t.name: t for t in server._tool_manager.list_tools()}
+    draft = tools["draft_application"].fn
+    ids = [j.id for j in repo.all()][:3]
+    assert "error" not in draft(job_id=ids[0])
+    assert "error" not in draft(job_id=ids[1])
+    assert "daily limit" in draft(job_id=ids[2])["error"]
+    assert repo.get(ids[2]).application is None  # refused before any LLM call or write
+    assert drafts_today(repo.all(), NOW) == 2
+    assert drafts_today(repo.all(), NOW + timedelta(days=1)) == 0  # a new day, a new allowance
+
 
 def test_no_tool_returns_contact_details(client, master):
     answers = json.dumps(
         [
+            call(client, "draft_application", job_id=JOB1),
+            call(client, "get_draft", job_id=JOB1),
+            call(client, "list_jobs", status="all", limit=30),
             call(client, "score_match", job_id=JOB1),
             call(client, "search_postings", query="dev", only_matches=False, limit=10),
             *(call(client, "market_stats", metric=m) for m in ("top_skills", "missing_skills", "work_mode")),

@@ -203,11 +203,16 @@ Set `MCP_TOKEN` (in Render's environment, or `.env` locally) and the server also
 to you on Discord) can use the tools. Make a token with
 `python -c 'import secrets; print(secrets.token_urlsafe(32))'` (`serve` refuses one under 32 characters).
 
-- **Four read-only tools:** `search_postings`, `recent_matches`, `market_stats`, `score_match` (the same functions
-  as the chat agent's). `draft_application` is left out: the outside agent may have a terminal or a browser, and
-  posting text is untrusted, so nothing it can call writes, sends or spends more than one embedding per search.
+- **Read:** `list_jobs` (the dashboard's filters), `search_postings`, `recent_matches`, `market_stats`,
+  `score_match`, `get_draft` (a stored draft, free).
+- **Write, only when you ask:** `set_job_state` (`new`, `saved` or `dismissed`; undo it on the dashboard) and
+  `draft_application` (the dashboard's drafting: facts from `master.json` only, claim check, stored, never sent;
+  at most 10 a day, counted in the database).
+- **Never offered:** the CV, the only output with your email and phone (open it on the dashboard). The outside agent
+  may have a terminal or a browser and posting text is untrusted, so a misled agent finds nothing that leaks,
+  sends anything, or costs more than 10 drafts a day.
 - **Its own key:** `/mcp` needs `Authorization: Bearer <MCP_TOKEN>`; the dashboard password does not open it and
-  the token opens nothing else. A leaked token reads job postings; rotate it in Render.
+  the token opens nothing else. So the outside agent never needs the dashboard password. Rotate the token in Render.
 - Stateless JSON over HTTP (`src/jobagent/mcp_server.py`, the official `mcp` SDK), so a restart loses nothing.
 
 Hermes (`~/.hermes/config.yaml` on the VPS):
@@ -219,7 +224,11 @@ mcp_servers:
     connect_timeout: 120   # Render's free plan takes about a minute to wake
     timeout: 120
     lazy: true             # connect on the first tool call, not every time Hermes starts
-    tools: { include: [search_postings, recent_matches, market_stats, score_match] }
+    tools:
+      include: [list_jobs, search_postings, recent_matches, market_stats, score_match,
+                get_draft, set_job_state, draft_application]
+      resources: false     # this server has no MCP resources or prompts: hide Hermes's generic helpers
+      prompts: false
 ```
 `lazy` needs one live connection first to cache the tool list: start Hermes once with Render awake. Make sure the
 Hermes Discord bot answers only you (its gateway has an allowed-users setting), or others can ask about your search.
