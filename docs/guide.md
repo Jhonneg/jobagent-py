@@ -78,7 +78,8 @@ One-time setup:
      `User-Agent: jobagent-cron`; body `{"ref":"main"}`. GitHub answers `204 No Content` on success.
    - "Test run" starts a real run (harmless: known jobs are skipped, the digest only lists new matches).
    `daily.yml` has no `schedule:` of its own (GitHub's ran hours late), so this cron job is the only daily trigger.
-   When the token expires, the run stops starting on time: make a new one and paste it into the cron job.
+   Expiration: *No expiration* (a fine-grained token otherwise stops working on its expiry date, and the daily run with
+   it). If it is ever revoked or leaked, make a new one and paste it into the cron job.
 
 Login: with `APP_PASSWORD` set, every page and endpoint asks for it (the browser's own login box, HTTP Basic auth over
 Render's HTTPS). `jobagent serve` refuses to listen on a network address without it; the local compose passes

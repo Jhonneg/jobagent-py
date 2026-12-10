@@ -206,7 +206,7 @@ Dockerfile  docker-compose.yml  render.yaml  .github/workflows/  (CI and the dai
 - **Duplicates are matched by title and company only.** A job reworded between two sources is kept twice. Greenhouse
   dates mean "last updated", not "first posted".
 - **The CV is in Portuguese only.** An English version is planned.
-- **The daily trigger depends on a third-party cron service** and a token that expires; there is no backup schedule.
+- **The daily trigger depends on a third-party cron service** and one long-lived token; there is no backup schedule.
 - **The retrieval questions were written from the same fields the embedded text contains,** which favours it.
 - **One shared password** protects the hosted dashboard; real user accounts would be the next step, along with
   logging LLM calls and cost per run on the dashboard.
