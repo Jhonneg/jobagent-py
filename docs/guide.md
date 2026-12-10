@@ -77,13 +77,13 @@ One-time setup:
      `Authorization: Bearer <token>`, `X-GitHub-Api-Version: 2022-11-28`, `Content-Type: application/json`,
      `User-Agent: jobagent-cron`; body `{"ref":"main"}`. GitHub answers `204 No Content` on success.
    - "Test run" starts a real run (harmless: known jobs are skipped, the digest only lists new matches).
-   The `schedule:` in `daily.yml` stays as a backup; a second run the same day finds little or nothing new.
+   `daily.yml` has no `schedule:` of its own (GitHub's ran hours late), so this cron job is the only daily trigger.
    When the token expires, the run stops starting on time: make a new one and paste it into the cron job.
 
 Login: with `APP_PASSWORD` set, every page and endpoint asks for it (the browser's own login box, HTTP Basic auth over
 Render's HTTPS). `jobagent serve` refuses to listen on a network address without it; the local compose passes
 `--insecure-no-password` because it publishes on 127.0.0.1 only. Free-plan trade-offs: Render sleeps after 15 idle
-minutes (first visit ~1 min), Neon after 5; GitHub may start scheduled runs hours late or skip them (hence step 5).
+minutes (first visit ~1 min), Neon after 5; GitHub's own scheduler started runs hours late or skipped them (hence step 5).
 
 ## Develop without Docker
 

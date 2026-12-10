@@ -4,10 +4,8 @@
 name: Daily run
 
 on:
-  schedule:
-    # 10:17 UTC = 07:17 in Brasília (UTC-3, no daylight saving). Only a backup: GitHub ran this schedule hours late or
-    # skipped it, so an outside cron service starts the run on time through workflow_dispatch (docs/guide.md, step 5).
-    - cron: "17 10 * * *"
+  # No `schedule:`: GitHub's scheduler ran hours late or skipped runs, so an outside cron service (cron-job.org)
+  # starts the run at 07:17 BRT through the workflow_dispatch API (docs/guide.md, step 5).
   workflow_dispatch:      # the "Run workflow" button, and the API call the outside cron service makes at 07:17
 
 concurrency:
